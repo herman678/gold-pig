@@ -238,6 +238,8 @@ function damagePack(p, pk) {
   if (pk.monsters.every(m => m.hp <= 0)) {
     const reward = Math.round(pk.reward * (1 + (p.killShop.bonuses.gold || 0)));
     applyGold(p, reward);
+    // 饷银怪也给斩首数：一包 5 只，全部算击杀。
+    killshop.addKills(p.killShop, PACK_COUNT * (1 + (p.killShop.bonuses.kill || 0)));
     pk.clears += 1;
     const cfg = GOLD_TIERS[pk.tier];
     pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
@@ -427,25 +429,21 @@ wss.on('connection', ws => {
     } else if (msg.type === 'ready' && game.phase === 'lobby') {
       p.ready = !p.ready;
       if (p.ready) game.ready.add(p.id); else game.ready.delete(p.id);
-    } else if ((msg.type === 'book_buy' || msg.type === 'book_batch') && game.phase === 'playing') {
-      if (!nearBookNpc(p)) {
-        send(p, { type: 'toast', text: '走到练功房书童旁边才能读书' });
-      } else if (msg.type === 'book_buy') {
-        const r = books.buyBook(p.books, Number(msg.page), Number(msg.index), Math.floor(p.gold));
-        if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
-        else {
-          p.gold = r.remainingGold;
-          syncBooksStats(p);
-          send(p, { type: 'toast', text: `学会《${r.book.name}》 ${r.book.stat === 'attack' ? '攻击 +' + r.book.value : '攻速 +' + r.book.value}` });
-        }
-      } else {
-        const r = books.buyBatch(p.books, Number(msg.page), Math.floor(p.gold));
-        if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
-        else {
-          p.gold = r.remainingGold;
-          syncBooksStats(p);
-          send(p, { type: 'toast', text: `一键学习 ${r.bought.length} 本，花费 ${r.spent} 金` });
-        }
+    } else if (msg.type === 'book_buy' && game.phase === 'playing') {
+      const r = books.buyBook(p.books, Number(msg.page), Number(msg.index), Math.floor(p.gold));
+      if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
+      else {
+        p.gold = r.remainingGold;
+        syncBooksStats(p);
+        send(p, { type: 'toast', text: `学会《${r.book.name}》 ${r.book.stat === 'attack' ? '攻击 +' + r.book.value : '攻速 +' + r.book.value}` });
+      }
+    } else if (msg.type === 'book_batch' && game.phase === 'playing') {
+      const r = books.buyBatch(p.books, Number(msg.page), Math.floor(p.gold));
+      if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
+      else {
+        p.gold = r.remainingGold;
+        syncBooksStats(p);
+        send(p, { type: 'toast', text: `一键学习 ${r.bought.length} 本，花费 ${r.spent} 军饷` });
       }
     } else if (msg.type === 'pig' && game.phase === 'playing') {
       if (p.gold >= 1000) { p.gold -= 1000; p.pigs += 1; }
@@ -458,8 +456,7 @@ wss.on('connection', ws => {
         if (r) packs[r.id] = makePack(r.id, tier);
       }
     } else if ((msg.type === 'killshop_roll' || msg.type === 'killshop_roll5') && game.phase === 'playing') {
-      if (!nearKillNpc(p)) send(p, { type: 'toast', text: '走到自己练功房的赌狗旁边' });
-      else if (msg.type === 'killshop_roll') {
+      if (msg.type === 'killshop_roll') {
         const r = killshop.roll(p.killShop, game.wave);
         if (!r.ok) send(p, { type: 'toast', text: r.error });
         else {
@@ -480,14 +477,11 @@ wss.on('connection', ws => {
         }
       }
     } else if (msg.type === 'killshop_exchange' && game.phase === 'playing') {
-      if (!nearKillNpc(p)) send(p, { type: 'toast', text: '走到自己练功房的赌狗旁边' });
+      const r = killshop.exchange(p.killShop, String(msg.item || ''));
+      if (!r.ok) send(p, { type: 'toast', text: r.error });
       else {
-        const r = killshop.exchange(p.killShop, String(msg.item || ''));
-        if (!r.ok) send(p, { type: 'toast', text: r.error });
-        else {
-          syncBooksStats(p);
-          send(p, { type: 'toast', text: `兑换 ${r.name}，消耗 ${r.cost} 斩首数，剩余库存 ${r.stockLeft}` });
-        }
+        syncBooksStats(p);
+        send(p, { type: 'toast', text: `兑换 ${r.name}，消耗 ${r.cost} 斩首数，剩余库存 ${r.stockLeft}` });
       }
     } else if (msg.type === 'teleport' && game.phase === 'playing') {
       if (!p.alive) send(p, { type: 'toast', text: '复活后才能传送' });

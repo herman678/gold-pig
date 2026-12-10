@@ -7,7 +7,10 @@ for (const [key, src] of Object.entries({
   commander: '/assets/p0/commander.png',
   scout: '/assets/p0/scout.png',
   dummy: '/assets/p0/dummy.png',
-  altar: '/assets/p0/altar.png'
+  altar: '/assets/p0/altar.png',
+  gate: '/assets/p0/gate.png?v=2',
+  clerk: '/assets/p0/clerk.png',
+  gambler: '/assets/p0/gambler.png'
 })) {
   const img = new Image();
   img.src = src;
@@ -211,10 +214,6 @@ function openKillshop(npc) {
   if (!state) return;
   const me = state.players.find(p => p.id === myId);
   if (!me || !npc) return;
-  if (Math.hypot(me.x - npc.x, me.y - npc.y) > 140) {
-    toast('走到自己练功房的赌狗旁边');
-    return;
-  }
   killPage = 1;
   killshopEl.classList.remove('hidden');
   updateKillshop();
@@ -224,10 +223,6 @@ function openBooks(npc) {
   if (!state) return;
   const me = state.players.find(p => p.id === myId);
   if (!me || !npc) return;
-  if (Math.hypot(me.x - npc.x, me.y - npc.y) > 140) {
-    toast('走到书童旁边才能读书');
-    return;
-  }
   bookPage = me.books ? me.books.page : 1;
   booksEl.classList.remove('hidden');
   renderBooks();
@@ -348,16 +343,55 @@ function draw() {
   for (let y = 0; y <= 1000; y += 80) { const a = worldToScreen(0,y), b = worldToScreen(1600,y); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
   if (!state) { drawJoystick(); requestAnimationFrame(draw); return; }
 
+  // 城防与街道
+  const roadV = worldToScreen(758, 0);
+  ctx.fillStyle = '#2d2418'; ctx.fillRect(roadV.x, roadV.y, 84, 560);
+  const roadH = worldToScreen(70, 405);
+  ctx.fillStyle = '#2d2418'; ctx.fillRect(roadH.x, roadH.y, 1460, 58);
+  ctx.strokeStyle = '#4a3a22'; ctx.lineWidth = 2;
+  ctx.strokeRect(roadV.x, roadV.y, 84, 560);
+  ctx.strokeRect(roadH.x, roadH.y, 1460, 58);
+
+  // 城墙顶部与垛口
+  const wall = worldToScreen(0, 0);
+  ctx.fillStyle = '#241c14'; ctx.fillRect(wall.x, wall.y, 1600, 28);
+  for (let x = 0; x < 1600; x += 42) {
+    const c = worldToScreen(x, 0);
+    ctx.fillStyle = '#3a2d1d'; ctx.fillRect(c.x, c.y + 4, 26, 14);
+  }
+  ctx.fillStyle = '#7a5a2e'; ctx.fillRect(worldToScreen(720,0).x, 0, 160, 8);
+
   for (const r of state.rooms) {
     const p = worldToScreen(r.x, r.y);
     ctx.fillStyle = '#241b11'; ctx.fillRect(p.x,p.y,r.w,r.h);
     ctx.strokeStyle = '#6a5228'; ctx.lineWidth = 3; ctx.strokeRect(p.x,p.y,r.w,r.h);
+    // 房旗
+    ctx.strokeStyle = '#4b3320'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(p.x + r.w - 24, p.y + 12); ctx.lineTo(p.x + r.w - 24, p.y + 62); ctx.stroke();
+    ctx.fillStyle = '#8c3b2e'; ctx.beginPath();
+    ctx.moveTo(p.x + r.w - 24, p.y + 14); ctx.lineTo(p.x + r.w - 64, p.y + 26); ctx.lineTo(p.x + r.w - 24, p.y + 40); ctx.fill();
     ctx.fillStyle = '#c9ac6d'; ctx.font = 'bold 15px system-ui'; ctx.fillText(r.name, p.x+12, p.y+24);
   }
   const plaza = worldToScreen(560,360);
   ctx.fillStyle = '#20190f'; ctx.fillRect(plaza.x,plaza.y,480,280);
   ctx.strokeStyle = '#4b3c23'; ctx.strokeRect(plaza.x,plaza.y,480,280);
+  ctx.strokeStyle = '#3a2c1a'; ctx.lineWidth = 1;
+  for (let x = 0; x < 480; x += 48) {
+    ctx.beginPath(); ctx.moveTo(plaza.x + x, plaza.y); ctx.lineTo(plaza.x + x, plaza.y + 280); ctx.stroke();
+  }
+  for (let y = 0; y < 280; y += 40) {
+    ctx.beginPath(); ctx.moveTo(plaza.x, plaza.y + y); ctx.lineTo(plaza.x + 480, plaza.y + y); ctx.stroke();
+  }
   ctx.fillStyle = '#8c7550'; ctx.font = 'bold 14px system-ui'; ctx.fillText('中央广场', plaza.x+12, plaza.y+24);
+
+  // 镇国门（城楼）
+  if (IMG.gate.complete && IMG.gate.naturalWidth) {
+    const gx = worldToScreen(800, 392);
+    ctx.drawImage(IMG.gate, gx.x - 88, gx.y - 128, 176, 176);
+    ctx.fillStyle = '#ffd77a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('镇 国 门', gx.x, gx.y + 44);
+    ctx.textAlign = 'left';
+  }
 
   // top gate
   const gate = worldToScreen(760,0);
@@ -380,21 +414,29 @@ function draw() {
   // 赌狗 NPC
   for (const npc of state.killNpcs || []) {
     const kn = worldToScreen(npc.x, npc.y);
-    ctx.beginPath(); ctx.arc(kn.x, kn.y, 18, 0, Math.PI*2);
-    ctx.fillStyle = '#6b3fa0'; ctx.fill(); ctx.strokeStyle = '#e0b3ff'; ctx.lineWidth = 2; ctx.stroke();
+    if (IMG.gambler.complete && IMG.gambler.naturalWidth) {
+      ctx.drawImage(IMG.gambler, kn.x - 24, kn.y - 40, 48, 48);
+    } else {
+      ctx.beginPath(); ctx.arc(kn.x, kn.y, 18, 0, Math.PI*2);
+      ctx.fillStyle = '#6b3fa0'; ctx.fill(); ctx.strokeStyle = '#e0b3ff'; ctx.lineWidth = 2; ctx.stroke();
+    }
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('赌狗', kn.x, kn.y + 4);
-    ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击兑换', kn.x, kn.y + 30);
+    ctx.fillText('赌狗', kn.x, kn.y + 22);
+    ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击兑换', kn.x, kn.y + 34);
     ctx.textAlign = 'left';
   }
 
   for (const npc of state.bookNpcs || []) {
     const p = worldToScreen(npc.x, npc.y);
-    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
-    ctx.fillStyle = '#3d6b8c'; ctx.fill(); ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 2; ctx.stroke();
+    if (IMG.clerk.complete && IMG.clerk.naturalWidth) {
+      ctx.drawImage(IMG.clerk, p.x - 24, p.y - 40, 48, 48);
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+      ctx.fillStyle = '#3d6b8c'; ctx.fill(); ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 2; ctx.stroke();
+    }
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('书童', p.x, p.y + 4);
-    ctx.font = '9px system-ui'; ctx.fillStyle = '#b9d8ef'; ctx.fillText('点击读书', p.x, p.y + 28);
+    ctx.fillText('书童', p.x, p.y + 22);
+    ctx.font = '9px system-ui'; ctx.fillStyle = '#b9d8ef'; ctx.fillText('点击读书', p.x, p.y + 34);
     ctx.textAlign = 'left';
   }
 
