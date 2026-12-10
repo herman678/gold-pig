@@ -11,7 +11,8 @@
 <div id="join" class="join">
   <h1>赌狗赌狗越赌越有</h1>
   <p>1–4 人 · 守雕像 · 打金读书 · 10 波</p>
-  <input id="name" maxlength="12" placeholder="输入昵称">
+  <input id="email" type="email" maxlength="80" placeholder="邮箱（账号存档）">
+  <input id="name" maxlength="12" placeholder="游戏昵称">
   <button id="enter">进入准备广场</button>
   <small>手机横屏体验更好</small>
 </div>
@@ -55,8 +56,20 @@
     <button id="tpRoom">回练功房 T</button>
     <button id="tpHome">回神坛 H</button>
   </div>
+  <div id="waveButtons">
+    <button id="earlyBtn" class="hidden">提前出怪</button>
+    <button id="summonBtn" class="hidden">召唤存档 BOSS</button>
+    <button id="giveupBtn" class="hidden">放弃存档 BOSS</button>
+  </div>
   <div id="hint">WASD / 左侧拖动移动 · 靠近目标自动攻击 · 回练功房打金</div>
   <div id="toast"></div>
+</div>
+
+<div id="cards" class="hidden overlay">
+  <h2>存档装备翻牌</h2>
+  <p id="cardItem" class="muted"></p>
+  <div id="cardRow" class="cardrow"></div>
+  <button id="cardTake" class="big hidden">收下装备</button>
 </div>
 
 <div id="result" class="hidden overlay">

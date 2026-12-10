@@ -43,6 +43,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f4e7c5;
 #tpBar{position:absolute;left:12px;bottom:42px;display:flex;gap:6px;z-index:6}
 #tpBar button{padding:8px 12px;border:1px solid #6b5530;border-radius:8px;background:#1e1811ee;color:#f4e7c5;font-size:12px;cursor:pointer}
 #tpBar button:active{transform:scale(.97)}
+#waveButtons{position:absolute;top:92px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:7}
+#waveButtons button{padding:8px 14px;border:1px solid #b8862d;border-radius:8px;background:#3a2a10ee;color:#ffd77a;font-size:12px;cursor:pointer}
+#waveButtons button.hidden{display:none}
+.cardrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.card{width:88px;height:126px;border:2px solid #5d4a2a;border-radius:8px;background:#1a150f;display:flex;align-items:center;justify-content:center;font-size:12px;color:#b9a887;cursor:pointer;transition:.15s}
+.card:hover{transform:translateY(-3px)}
+.card.open{background:#3a2a10;border-color:#f2b84b;color:#fff;font-weight:800}
+.card.picked{box-shadow:0 0 18px #f2b84b88}
+#cards h2{color:#f2b84b}
 #toast{position:absolute;left:50%;top:90px;transform:translateX(-50%);background:#000c;color:#ffd77a;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1}
 .killstats{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:15px;color:#ffd77a}
