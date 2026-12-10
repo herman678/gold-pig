@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>镇国神坛 · 明末战场</title>
+<style>
+  :root{--gold:#c99a43;--ink:#0b0906;--paper:#e7d7b1}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font-family:system-ui,"Microsoft YaHei",serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #load{position:fixed;inset:0;z-index:30;background:#090705;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:.6s}
+  #load.off{opacity:0;pointer-events:none}
+  #load b{color:var(--gold);font-size:18px;letter-spacing:2px}
+  #load span{font-size:12px;color:#8e7c5d}
+  .bar{width:180px;height:2px;background:#2a2115;overflow:hidden}
+  .bar i{display:block;height:100%;width:35%;background:var(--gold);animation:load 1.2s infinite}
+  @keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}
+  #top{position:fixed;left:22px;top:18px;z-index:5;pointer-events:none;text-shadow:0 2px 8px #000}
+  #top .kicker{font-size:10px;letter-spacing:4px;color:#9d8356}
+  #top h1{margin:4px 0 3px;font-size:24px;letter-spacing:3px;color:#e8c77d;font-weight:800}
+  #top p{margin:0;font-size:11px;color:#b6a27c;letter-spacing:1px}
+  #badge{position:fixed;right:18px;top:18px;z-index:5;border:1px solid #5b4828;background:#0d0a06cc;padding:7px 11px;font-size:10px;line-height:1.7;color:#a8946e;text-align:right}
+  #badge b{color:#d9b86d}
+  #bottom{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:12px;background:#0b0805d9;border:1px solid #5b4828;padding:8px 14px;font-size:10px;color:#a8946e;white-space:nowrap}
+  #bottom i{display:inline-block;width:5px;height:5px;background:var(--gold);transform:rotate(45deg);margin-right:6px}
+  #vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 42%,#0008 100%)}
+  @media(max-width:700px){#top h1{font-size:18px}#top p{font-size:9px}#badge{font-size:8px;padding:5px 7px}#bottom{font-size:8px;gap:6px;padding:6px 8px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+<div id="load"><b>镇国神坛</b><span>正在列阵…</span><div class="bar"><i></i></div></div>
+<div id="top">
+  <div class="kicker">LATE MING · 1644</div>
+  <h1>镇国神坛</h1>
+  <p>关宁铁骑 · 建州八旗 · 山海关外</p>
+</div>
+<div id="badge">
+  <b>AI 3D 视觉打样</b><br>
+  明军将领 7,598 面 · 八旗兵 7,000 面<br>
+  待机 / 走路 / 挥砍
+</div>
+<div id="bottom"><span><i></i>拖动旋转</span><span><i></i>滚轮缩放</span><span><i></i>手机横屏</span></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<script type="module" src="/showcase.js"></script>
+</body>
+</html>
