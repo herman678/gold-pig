@@ -2,6 +2,17 @@
 
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
+const IMG = {};
+for (const [key, src] of Object.entries({
+  commander: '/assets/p0/commander.png',
+  scout: '/assets/p0/scout.png',
+  dummy: '/assets/p0/dummy.png',
+  altar: '/assets/p0/altar.png'
+})) {
+  const img = new Image();
+  img.src = src;
+  IMG[key] = img;
+}
 const joinEl = document.getElementById('join');
 const lobbyEl = document.getElementById('lobby');
 const gameEl = document.getElementById('game');
@@ -355,12 +366,16 @@ function draw() {
 
   // statue
   const st = worldToScreen(state.statue.x, state.statue.y);
-  ctx.beginPath(); ctx.arc(st.x, st.y, 34, 0, Math.PI*2);
-  ctx.fillStyle = '#c9a24a'; ctx.fill(); ctx.strokeStyle = '#ffe5a0'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#3a2506'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('雕像', st.x, st.y+4); ctx.textAlign = 'left';
+  if (IMG.altar.complete && IMG.altar.naturalWidth) {
+    ctx.drawImage(IMG.altar, st.x - 48, st.y - 64, 96, 96);
+  } else {
+    ctx.beginPath(); ctx.arc(st.x, st.y, 34, 0, Math.PI*2);
+    ctx.fillStyle = '#c9a24a'; ctx.fill(); ctx.strokeStyle = '#ffe5a0'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#3a2506'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('雕像', st.x, st.y+4); ctx.textAlign = 'left';
+  }
   const sw = 120;
-  ctx.fillStyle = '#2a1410'; ctx.fillRect(st.x-sw/2, st.y+46, sw, 7);
-  ctx.fillStyle = '#f2b84b'; ctx.fillRect(st.x-sw/2, st.y+46, sw * Math.max(0, state.statue.hp/state.statue.maxHp), 7);
+  ctx.fillStyle = '#2a1410'; ctx.fillRect(st.x-sw/2, st.y+40, sw, 7);
+  ctx.fillStyle = '#f2b84b'; ctx.fillRect(st.x-sw/2, st.y+40, sw * Math.max(0, state.statue.hp/state.statue.maxHp), 7);
 
   // 赌狗 NPC
   for (const npc of state.killNpcs || []) {
@@ -385,43 +400,52 @@ function draw() {
 
   for (const pk of state.packs) {
     const p = worldToScreen(pk.x, pk.y);
-    ctx.fillStyle = '#d8a83f'; ctx.strokeStyle = '#ffe5a0'; ctx.lineWidth = 2;
-    for (let i = 0; i < pk.monsters.length; i++) {
-      const m = pk.monsters[i];
-      const ox = (i - 2) * 19;
-      ctx.globalAlpha = m.hp > 0 ? 1 : 0.2;
-      ctx.beginPath(); ctx.arc(p.x + ox, p.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.globalAlpha = 1;
+    if (IMG.dummy.complete && IMG.dummy.naturalWidth) {
+      ctx.drawImage(IMG.dummy, p.x - 32, p.y - 42, 64, 64);
+    } else {
+      ctx.fillStyle = '#d8a83f'; ctx.strokeStyle = '#ffe5a0'; ctx.lineWidth = 2;
+      for (let i = 0; i < pk.monsters.length; i++) {
+        const ox = (i - 2) * 19;
+        ctx.beginPath(); ctx.arc(p.x + ox, p.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
     ctx.fillStyle = '#ffe3a3'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(`${pk.tier} 级金币 · ${pk.reward}`, p.x, p.y - 22);
+    ctx.fillText(`${pk.tier} 级饷银 · ${pk.reward}`, p.x, p.y - 46);
     const bw = 86; const alive = pk.monsters.filter(m => m.hp > 0);
     const ratio = alive.length ? alive.reduce((s, m) => s + m.hp / m.maxHp, 0) / pk.monsters.length : 0;
-    ctx.fillStyle = '#0008'; ctx.fillRect(p.x - bw/2, p.y + 18, bw, 5);
-    ctx.fillStyle = '#f2b84b'; ctx.fillRect(p.x - bw/2, p.y + 18, bw * Math.max(0, ratio), 5);
+    ctx.fillStyle = '#0008'; ctx.fillRect(p.x - bw/2, p.y + 20, bw, 5);
+    ctx.fillStyle = '#f2b84b'; ctx.fillRect(p.x - bw/2, p.y + 20, bw * Math.max(0, ratio), 5);
     ctx.textAlign = 'left';
   }
 
   for (const m of state.monsters) {
     const p = worldToScreen(m.x,m.y);
-    ctx.beginPath(); ctx.arc(p.x,p.y,m.boss?30:14,0,Math.PI*2);
-    ctx.fillStyle = m.boss ? '#8c2b1e' : '#a34b2c'; ctx.fill();
-    ctx.strokeStyle = m.boss ? '#ff7b5a' : '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
-    if (m.boss) { ctx.fillStyle='#ffd0c0'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.fillText('BOSS',p.x,p.y+4); ctx.textAlign='left'; }
-    else { ctx.fillStyle='#fff'; ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.fillText(m.level,p.x,p.y+4); ctx.textAlign='left'; }
+    if (!m.boss && IMG.scout.complete && IMG.scout.naturalWidth) {
+      ctx.drawImage(IMG.scout, p.x - 24, p.y - 40, 48, 48);
+    } else {
+      ctx.beginPath(); ctx.arc(p.x,p.y,m.boss?30:14,0,Math.PI*2);
+      ctx.fillStyle = m.boss ? '#8c2b1e' : '#a34b2c'; ctx.fill();
+      ctx.strokeStyle = m.boss ? '#ff7b5a' : '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
+      if (m.boss) { ctx.fillStyle='#ffd0c0'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.fillText('BOSS',p.x,p.y+4); ctx.textAlign='left'; }
+      else { ctx.fillStyle='#fff'; ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.fillText(m.level,p.x,p.y+4); ctx.textAlign='left'; }
+    }
     const bw = m.boss?100:40; ctx.fillStyle='#3a0c08'; ctx.fillRect(p.x-bw/2,p.y+24,bw,4); ctx.fillStyle='#ff5c3d'; ctx.fillRect(p.x-bw/2,p.y+24,bw*Math.max(0,m.hp/m.maxHp),4);
   }
 
   for (const pl of state.players) {
     const p = worldToScreen(pl.x,pl.y);
     ctx.globalAlpha = pl.alive ? 1 : 0.35;
-    ctx.beginPath(); ctx.arc(p.x,p.y,16,0,Math.PI*2); ctx.fillStyle=pl.color; ctx.fill();
-    ctx.strokeStyle=pl.id===myId?'#fff':'#0008'; ctx.lineWidth=3; ctx.stroke();
-    ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.fillText(pl.name,p.x,p.y-24);
-    ctx.font='11px system-ui'; ctx.fillStyle='#ffe3a3'; ctx.fillText(Math.floor(pl.gold).toLocaleString()+' 金',p.x,p.y+5);
-    ctx.fillStyle='#2a1410'; ctx.fillRect(p.x-20,p.y+20,40,4);
-    ctx.fillStyle=pl.alive?'#7ee36b':'#ff5c3d'; ctx.fillRect(p.x-20,p.y+20,40*Math.max(0,pl.hp/pl.maxHp),4);
-    if (!pl.alive) { ctx.fillStyle='#ffd0c0'; ctx.font='bold 10px system-ui'; ctx.fillText('复活中',p.x,p.y+36); }
+    if (IMG.commander.complete && IMG.commander.naturalWidth) {
+      ctx.drawImage(IMG.commander, p.x - 32, p.y - 54, 64, 64);
+    } else {
+      ctx.beginPath(); ctx.arc(p.x,p.y,16,0,Math.PI*2); ctx.fillStyle=pl.color; ctx.fill();
+      ctx.strokeStyle=pl.id===myId?'#fff':'#0008'; ctx.lineWidth=3; ctx.stroke();
+    }
+    ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.fillText(pl.name,p.x,p.y-32);
+    ctx.font='11px system-ui'; ctx.fillStyle='#ffe3a3'; ctx.fillText(Math.floor(pl.gold).toLocaleString()+' 金',p.x,p.y-18);
+    ctx.fillStyle='#2a1410'; ctx.fillRect(p.x-20,p.y+12,40,4);
+    ctx.fillStyle=pl.alive?'#7ee36b':'#ff5c3d'; ctx.fillRect(p.x-20,p.y+12,40*Math.max(0,pl.hp/pl.maxHp),4);
+    if (!pl.alive) { ctx.fillStyle='#ffd0c0'; ctx.font='bold 10px system-ui'; ctx.fillText('复活中',p.x,p.y+28); }
     ctx.textAlign='left'; ctx.globalAlpha = 1;
   }
   drawJoystick();

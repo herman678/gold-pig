@@ -3,3 +3,5 @@
 test-*.js
 .env
 .env.local
+art/generated/p0/_*
+art/generated/p0/*-x4.png
