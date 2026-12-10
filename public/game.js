@@ -21,6 +21,7 @@ let camera = { x: 800, y: 500 };
 let lastPhase = '';
 let toastTimer = 0;
 let bookPage = 1;
+let killPage = 1;
 
 function toast(text) {
   const el = document.getElementById('toast');
@@ -63,11 +64,14 @@ document.getElementById('bookBatch').onclick = () => {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'book_batch', page: bookPage }));
 };
 document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll' })); };
-document.getElementById('killOdds').innerHTML = [
-  ['C 小赚', '+2%', '45%'], ['B 手气不错', '+4%', '25%'],
-  ['A 赌对了', '+7%', '15%'], ['S 大赚', '+12%', '8%'],
-  ['SS 暴富', '+20%', '5%'], ['SSS 赌神附体', '+35%', '2%']
-].map(x => `${x[0]}：${x[1]}，${x[2]}`).join('<br>');
+document.getElementById('roll5Btn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll5' })); };
+document.querySelectorAll('.killtabs button').forEach(btn => {
+  btn.onclick = () => {
+    if (btn.disabled) return;
+    killPage = Number(btn.dataset.kpage);
+    updateKillshop();
+  };
+});
 
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
@@ -139,11 +143,51 @@ function updateKillshop() {
   const me = state.players.find(p => p.id === myId);
   if (!me || !me.killShop) return;
   const k = me.killShop;
+  if (killPage === 2 && !k.page2Unlocked) killPage = 1;
+
+  document.querySelectorAll('.killtabs button').forEach(b => {
+    const n = Number(b.dataset.kpage);
+    b.classList.toggle('sel', n === killPage);
+    b.disabled = n === 2 && !k.page2Unlocked;
+    b.textContent = n === 1 ? `杀敌抽奖 ${k.collectedCount}/8` : '限量兑换';
+  });
+  document.getElementById('killPage1').classList.toggle('hidden', killPage !== 1);
+  document.getElementById('killPage2').classList.toggle('hidden', killPage !== 2);
+
   document.getElementById('killStats').innerHTML =
-    `<span>杀敌数：<b>${k.kills}</b></span><span>打金效率：<b>+${Math.round(k.bonus * 100)}%</b></span><span>保底：<b>${k.pity}/${k.pityAfter}</b></span>`;
-  const btn = document.getElementById('rollBtn');
-  btn.disabled = !k.canRoll;
-  btn.textContent = k.bonus >= k.maxBonus ? '打金效率已满' : `抽一次（${k.costPerRoll} 杀敌）`;
+    `<span>斩首数：<b>${k.kills}</b></span><span>收获：<b>${k.collectedCount}/8</b></span>` +
+    `<span>金币效率：<b>+${Math.round(k.bonuses.gold * 100)}%</b></span>` +
+    `<span>杀敌加成：<b>+${Math.round(k.bonuses.kill * 100)}%</b></span>` +
+    `<span>暴击率：<b>${Math.round(k.bonuses.crit * 100)}%</b></span>`;
+
+  const roll = document.getElementById('rollBtn');
+  roll.disabled = !k.canRoll;
+  roll.textContent = `抽一次（${k.rollCost}）`;
+  const roll5 = document.getElementById('roll5Btn');
+  roll5.disabled = !k.canRollFive;
+  roll5.textContent = `五连（${k.fiveCost}）`;
+
+  document.getElementById('killList').innerHTML = k.page1.map(e => `
+    <div class="killitem ${e.collected ? 'on' : ''}">
+      <div><b>${e.name}</b><br><span>${e.desc}</span></div>
+      <span>${e.collected ? '已获得' : e.weight + '%'}</span>
+    </div>`).join('');
+
+  document.getElementById('killShopList').innerHTML = k.page2.map(item => {
+    const soldOut = item.stock <= 0;
+    const limit = item.bought >= item.limit;
+    const poor = k.kills < item.cost;
+    const dis = !k.page2Unlocked || soldOut || limit || poor;
+    return `<div class="killitem ${soldOut ? '' : 'on'}">
+      <div><b>${item.name}</b><br><span>${item.desc}</span><br><span>库存 ${item.stock} · 已兑 ${item.bought}/${item.limit}</span></div>
+      <button data-item="${item.key}" ${dis ? 'disabled' : ''}>${soldOut ? '售罄' : limit ? '已限购' : item.cost + ' 斩首'}</button>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('#killShopList button[data-item]').forEach(btn => {
+    btn.onclick = () => {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_exchange', item: btn.dataset.item }));
+    };
+  });
 }
 
 function openKillshop(npc) {
@@ -154,6 +198,7 @@ function openKillshop(npc) {
     toast('走到自己练功房的赌狗旁边');
     return;
   }
+  killPage = 1;
   killshopEl.classList.remove('hidden');
   updateKillshop();
 }

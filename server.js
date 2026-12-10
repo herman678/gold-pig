@@ -194,16 +194,22 @@ function applyGold(p, amount) {
   p.gold += amount; p.totalGold += amount;
 }
 function syncBooksStats(p) {
-  p.attack = HEROES.warrior.attack + p.books.attack;
-  p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed) * 100) / 100);
+  p.attack = HEROES.warrior.attack + p.books.attack + (p.killShop.extras.attack || 0);
+  p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed + (p.killShop.extras.speed || 0)) * 100) / 100);
+}
+function playerHit(p) {
+  const crit = Math.random() < (p.killShop.bonuses.crit || 0);
+  return { damage: p.attack * (crit ? 2 : 1), crit };
 }
 function damageMonster(p, m) {
-  m.hp -= p.attack;
+  const hit = playerHit(p);
+  m.hp -= hit.damage;
   applyGold(p, p.gain);
   if (m.hp <= 0) {
     const i = game.monsters.indexOf(m);
     if (i >= 0) game.monsters.splice(i, 1);
-    killshop.addKills(p.killShop, m.boss ? 10 : 1);
+    const baseKills = m.boss ? 10 : 1;
+    killshop.addKills(p.killShop, baseKills * (1 + (p.killShop.bonuses.kill || 0)));
     applyGold(p, m.boss ? 300 : 10 + m.level * 2);
     if (m.boss && game.wave >= TOTAL_WAVES) {
       game.phase = 'victory'; game.victory = true; game.lastEvent = '第 10 波 BOSS 被击败，胜利！';
@@ -212,14 +218,15 @@ function damageMonster(p, m) {
 }
 function damagePack(p, pk) {
   // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
-  for (const m of pk.monsters) if (m.hp > 0) m.hp -= p.attack;
+  const hit = playerHit(p);
+  for (const m of pk.monsters) if (m.hp > 0) m.hp -= hit.damage;
   if (pk.monsters.every(m => m.hp <= 0)) {
-    const reward = Math.round(pk.reward * (1 + p.killShop.bonus));
+    const reward = Math.round(pk.reward * (1 + (p.killShop.bonuses.gold || 0)));
     applyGold(p, reward);
     pk.clears += 1;
     const cfg = GOLD_TIERS[pk.tier];
     pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
-    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${reward} 金币`;
+    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${reward} 军饷`;
   }
 }
 function spawnMonster(boss = false, wave = game.wave) {
@@ -427,15 +434,37 @@ wss.on('connection', ws => {
         const r = roomAt(p.x, p.y);
         if (r) packs[r.id] = makePack(r.id, tier);
       }
-    } else if (msg.type === 'killshop_roll' && game.phase === 'playing') {
+    } else if ((msg.type === 'killshop_roll' || msg.type === 'killshop_roll5') && game.phase === 'playing') {
+      if (!nearKillNpc(p)) send(p, { type: 'toast', text: '走到自己练功房的赌狗旁边' });
+      else if (msg.type === 'killshop_roll') {
+        const r = killshop.roll(p.killShop, game.wave);
+        if (!r.ok) send(p, { type: 'toast', text: r.error });
+        else {
+          if (r.silver > 0) applyGold(p, r.silver);
+          syncBooksStats(p);
+          send(p, {
+            type: 'toast',
+            text: `${r.isNew ? '新条目' : '重复'}：${r.name}${r.silver ? `，+${r.silver} 军饷` : ''}（${r.collectedCount}/8）${r.page2Unlocked ? ' · 第2页已解锁' : ''}`
+          });
+        }
+      } else {
+        const r = killshop.rollFive(p.killShop, game.wave);
+        if (!r.ok) send(p, { type: 'toast', text: r.error });
+        else {
+          if (r.totalSilver > 0) applyGold(p, r.totalSilver);
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: `五连：出 ${r.results.filter(x => x.isNew).length} 个新条目，共 +${r.totalSilver} 军饷（${r.collectedCount}/8）` });
+        }
+      }
+    } else if (msg.type === 'killshop_exchange' && game.phase === 'playing') {
       if (!nearKillNpc(p)) send(p, { type: 'toast', text: '走到自己练功房的赌狗旁边' });
       else {
-        const r = killshop.roll(p.killShop);
+        const r = killshop.exchange(p.killShop, String(msg.item || ''));
         if (!r.ok) send(p, { type: 'toast', text: r.error });
-        else send(p, {
-          type: 'toast',
-          text: `${r.rarity} ${r.name}：打金效率 +${Math.round(r.bonus * 100)}%（当前 +${Math.round(r.after * 100)}%）`
-        });
+        else {
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: `兑换 ${r.name}，消耗 ${r.cost} 斩首数，剩余库存 ${r.stockLeft}` });
+        }
       }
     } else if (msg.type === 'restart') {
       resetToLobby();

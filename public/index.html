@@ -62,11 +62,24 @@
 </div>
 
 <div id="killshop" class="hidden overlay">
-  <h2>赌狗</h2>
-  <p class="muted">10 杀敌数抽一次 · 只出打金效率 · 连续 10 次没 A 则保底 A</p>
-  <div id="killStats" class="killstats"></div>
-  <button id="rollBtn" class="big">抽一次</button>
-  <div id="killOdds" class="odds"></div>
+  <h2>军机赌局</h2>
+  <div class="killtabs">
+    <button data-kpage="1">杀敌抽奖</button>
+    <button data-kpage="2">限量兑换</button>
+  </div>
+  <div id="killPage1">
+    <p class="muted">单抽 15 斩首 · 五连 70 斩首 · 未收集条目优先 · 集齐 8 条解锁兑换</p>
+    <div id="killStats" class="killstats"></div>
+    <div id="killButtons">
+      <button id="rollBtn">抽一次（15）</button>
+      <button id="roll5Btn">五连（70）</button>
+    </div>
+    <div id="killList" class="killlist"></div>
+  </div>
+  <div id="killPage2" class="hidden">
+    <p class="muted">第 2 页：每人独立库存与限购，售罄即锁定</p>
+    <div id="killShopList" class="killlist"></div>
+  </div>
   <button id="closeKill" class="closebtn">关闭</button>
 </div>
 

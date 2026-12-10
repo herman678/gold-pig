@@ -47,6 +47,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f4e7c5;
 .closebtn{padding:8px 24px;border:1px solid #5d4a2a;border-radius:8px;background:#1e1811;color:#d8c49a;cursor:pointer}
 #killshop h2{color:#ff9a7a}
 #killshop{background:#0d0b08f2}
+.killtabs{display:flex;gap:6px;justify-content:center}
+.killtabs button{padding:7px 18px;border:1px solid #5d4a2a;border-radius:7px;background:#1e1811;color:#d8c49a;cursor:pointer;font-size:13px}
+.killtabs button.sel{border-color:#ff9a7a;color:#ff9a7a;background:#3a1a10}
+.killtabs button:disabled{opacity:.35;cursor:not-allowed}
+#killButtons{display:flex;gap:8px;justify-content:center}
+#killButtons button{padding:9px 18px;border:0;border-radius:8px;background:#f2b84b;color:#1b140b;font-weight:800;cursor:pointer}
+#killButtons button:disabled{opacity:.4;cursor:not-allowed}
+.killlist{display:grid;grid-template-columns:repeat(2,minmax(240px,1fr));gap:6px;width:min(760px,94vw);max-height:42vh;overflow:auto}
+.killitem{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 9px;border:1px solid #4b3c23;border-radius:8px;background:#1a150f;font-size:11px}
+.killitem.on{border-color:#3f7d3a;background:#12200f}
+.killitem b{color:#f2b84b;font-size:12px}
+.killitem span{color:#b9a887}
+.killitem button{padding:5px 9px;border:1px solid #6b5530;border-radius:6px;background:#2a2115;color:#f4e7c5;font-size:11px;cursor:pointer}
+.killitem button:disabled{opacity:.4;cursor:not-allowed}
+@media (max-width:700px){.killlist{grid-template-columns:1fr;max-height:38vh}.killitem{font-size:10px}}
 .bookpanel{background:#0d0b08f2;gap:10px}
 .booktabs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:760px}
 .booktabs button{padding:6px 12px;border:1px solid #5d4a2a;border-radius:7px;background:#1e1811;color:#d8c49a;font-size:12px;cursor:pointer}

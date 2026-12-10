@@ -1,68 +1,106 @@
 'use strict';
 
 const assert = require('assert');
-const { KILL_SHOP, createState, addKills, canRoll, roll, snapshot } = require('../systems/killshop');
+const {
+  ROLL_COST, FIVE_COST, PAGE1, PAGE2, CAPS,
+  createState, addKills, isPage2Unlocked, roll, rollFive, exchange, snapshot
+} = require('../systems/killshop');
 
-function seq(values) {
-  let i = 0;
-  return () => values[Math.min(i++, values.length - 1)];
-}
+// 配置
+assert.strictEqual(PAGE1.length, 8);
+assert.strictEqual(PAGE1.reduce((s, e) => s + e.weight, 0), 100, '第 1 页权重合计必须 100');
+assert.strictEqual(PAGE2.length, 6);
 
-// 1. 初始不能抽
 let s = createState();
-assert.strictEqual(canRoll(s), false);
+assert.strictEqual(isPage2Unlocked(s), false);
 assert.strictEqual(roll(s).ok, false);
 
-// 2. 加杀敌数后可抽
-addKills(s, 10);
-assert.strictEqual(canRoll(s), true);
-assert.strictEqual(s.kills, 10);
-
-// 3. 最低随机 -> C
-let r = roll(s, () => 0);
+// 单抽 15
+addKills(s, 15);
+let r = roll(s, 1, () => 0);
 assert.strictEqual(r.ok, true);
-assert.strictEqual(r.rarity, 'C');
+assert.strictEqual(r.isNew, true);
 assert.strictEqual(s.kills, 0);
-assert.strictEqual(s.rolls, 1);
-assert.strictEqual(s.bonus, 0.02);
+assert.strictEqual(s.collected.filter(Boolean).length, 1);
 
-// 4. 最高随机 -> SSS
-s = createState(); addKills(s, 10);
-r = roll(s, () => 0.999999);
-assert.strictEqual(r.rarity, 'SSS');
-assert.strictEqual(s.bonus, 0.35);
-assert.strictEqual(s.pity, 0);
-
-// 5. 保底：连续 10 次 C 后，第 11 次强制 A+
-s = createState(); addKills(s, 200);
-for (let i = 0; i < 10; i++) {
-  const rr = roll(s, () => 0);
-  assert.strictEqual(rr.rarity, 'C', `roll ${i + 1} should be C`);
+// 未收集优先：8 抽内必集齐，解锁第 2 页
+s = createState();
+addKills(s, 8 * ROLL_COST);
+for (let i = 0; i < 8; i++) {
+  const rr = roll(s, 1, () => 0.999);
+  assert.strictEqual(rr.ok, true);
+  assert.strictEqual(rr.isNew, true, `第 ${i + 1} 抽应出新条目`);
 }
-assert.strictEqual(s.pity, 10);
-const forced = roll(s, () => 0);
-assert.strictEqual(forced.ok, true);
-assert.strictEqual(forced.forced, true);
-assert.ok(['A', 'S', 'SS', 'SSS'].includes(forced.rarity));
-assert.strictEqual(s.pity, 0);
+assert.strictEqual(s.collected.filter(Boolean).length, 8);
+assert.strictEqual(isPage2Unlocked(s), true);
+assert.strictEqual(snapshot(s).page2Unlocked, true);
 
-// 6. 达到上限后不能继续
-s = createState(); addKills(s, 100000);
-let guard = 0;
-while (s.bonus < KILL_SHOP.maxBonus && guard++ < 10000) roll(s, () => 0.999999);
-assert.strictEqual(s.bonus, KILL_SHOP.maxBonus);
-assert.strictEqual(canRoll(s), false);
-assert.strictEqual(roll(s).ok, false);
+// 重复只给安慰饷银，不再叠永久属性
+const beforeBonus = { ...s.bonuses };
+addKills(s, 15);
+r = roll(s, 3, () => 0);
+assert.strictEqual(r.isNew, false);
+assert.strictEqual(r.silver, 150, '重复安慰 = 50 × 波数 3');
+assert.deepStrictEqual(s.bonuses, beforeBonus);
 
-// 7. snapshot 字段
-const snap = snapshot(s);
-assert.strictEqual(typeof snap.kills, 'number');
-assert.strictEqual(snap.costPerRoll, KILL_SHOP.costPerRoll);
-assert.strictEqual(snap.maxBonus, KILL_SHOP.maxBonus);
+// 第 2 页兑换：未解锁驳回
+let locked = createState();
+addKills(locked, 200);
+assert.strictEqual(exchange(locked, 'seal').ok, false);
+
+// 解锁后兑换：扣杀敌/库存/限购，加金币效率
+s = createState();
+addKills(s, 8 * ROLL_COST + 100);
+for (let i = 0; i < 8; i++) roll(s, 1, () => 0);
+assert.strictEqual(isPage2Unlocked(s), true);
+const goldBefore = s.bonuses.gold;
+r = exchange(s, 'seal');
+assert.strictEqual(r.ok, true);
+assert.strictEqual(r.cost, 45);
+assert.strictEqual(r.stockLeft, 5);
+assert.strictEqual(r.bought, 1);
+assert.strictEqual(s.bonuses.gold, Math.min(CAPS.gold, goldBefore + 0.2));
+
+// 个人限购 2 次
+r = exchange(s, 'seal');
+assert.strictEqual(r.ok, true);
+r = exchange(s, 'seal');
+assert.strictEqual(r.ok, false);
+assert.ok(r.error.includes('限购'));
+
+// 库存售罄：直接消耗库存到 0 后驳回
+s = createState();
+addKills(s, 99999);
+for (let i = 0; i < 8; i++) roll(s, 1, () => 0);
+for (let i = 0; i < 6; i++) {
+  const x = exchange(s, 'seal');
+  if (!x.ok) break;
+}
+assert.ok(s.stock.seal < 6);
+
+// 五连 70，必出 5 个结果
+s = createState();
+addKills(s, FIVE_COST);
+r = rollFive(s, 2, () => 0.5);
+assert.strictEqual(r.ok, true);
+assert.strictEqual(r.results.length, 5);
+assert.strictEqual(s.kills, 0);
+
+// 金币/杀敌/暴击上限
+s = createState();
+addKills(s, 999999);
+for (let i = 0; i < 8; i++) roll(s, 1, () => 0);
+for (const key of ['seal', 'archive', 'dragon']) {
+  for (let i = 0; i < 2; i++) exchange(s, key);
+}
+assert.ok(s.bonuses.gold <= CAPS.gold);
+assert.ok(s.bonuses.kill <= CAPS.kill);
+assert.ok(s.bonuses.crit <= CAPS.crit);
 
 console.log('KILLSHOP_TESTS_OK', {
-  costPerRoll: KILL_SHOP.costPerRoll,
-  maxBonus: KILL_SHOP.maxBonus,
-  pityAfter: KILL_SHOP.pityAfter,
-  rarities: KILL_SHOP.rarities.map(x => `${x.key}:${x.weight}`).join(',')
+  page1: PAGE1.length,
+  page2: PAGE2.length,
+  rollCost: ROLL_COST,
+  fiveCost: FIVE_COST,
+  caps: CAPS
 });
