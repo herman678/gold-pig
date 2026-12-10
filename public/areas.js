@@ -93,11 +93,23 @@ function brazier(g, x, z) {
   const light = new THREE.PointLight(0xff8b3d, 0.8, 7, 2);
   light.position.set(x, 1.9, z); g.add(light);
 }
-function npc(g, x, z, name, cloth) {
+function npc(g, x, z, name, cloth, role = 'clerk') {
   const p = new THREE.Group();
-  mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.0, 7), cloth, 0, 0.6, 0, p);
-  mesh(new THREE.SphereGeometry(0.16, 10, 8), M.skin, 0, 1.22, 0, p);
-  mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.09, 8), M.dark, 0, 1.37, 0, p);
+  mesh(new THREE.CylinderGeometry(0.2, 0.36, 1.05, 8), cloth, 0, 0.62, 0, p);
+  mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.08, 8), M.dark, 0, 1.13, 0, p);
+  const head = mesh(new THREE.SphereGeometry(0.16, 10, 8), M.skin, 0, 1.25, 0, p);
+  mesh(new THREE.ConeGeometry(0.2, 0.18, 8), M.dark, 0, 1.43, 0, p);
+  for (const s of [-1, 1]) {
+    const arm = mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.55, 6), cloth, s * 0.22, 0.82, 0.06, p);
+    arm.rotation.z = s * 0.35;
+    mesh(new THREE.SphereGeometry(0.06, 7, 6), M.skin, s * 0.34, 0.57, 0.12, p);
+  }
+  if (role === 'clerk') {
+    const book = mesh(new THREE.BoxGeometry(0.32, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0x8b6b3e, roughness: 0.9 }), 0, 0.88, 0.24, p);
+    book.rotation.x = -0.2;
+  } else {
+    const cup = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), M.gold, 0.24, 0.74, 0.2, p);
+  }
   p.position.set(x, 0.16, z); g.add(p);
   const l = label(name, x, 1.95, z, '#e6c579', 1.5); g.add(l);
   return p;
@@ -113,7 +125,62 @@ function dummy(g, x, z) {
   const p = new THREE.Group();
   mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.4, 7), M.wood, 0, 0.75, 0, p);
   mesh(new THREE.BoxGeometry(1.1, 0.11, 0.11), M.wood, 0, 1.18, 0, p);
+  mesh(new THREE.CylinderGeometry(0.16, 0.05, 0.42, 7), new THREE.MeshStandardMaterial({ color: 0xb9a16b, roughness: 1 }), 0, 1.42, 0, p);
   p.position.set(x, 0.12, z); g.add(p);
+}
+function sandFloor(g) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#c5a875'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2200; i++) {
+    const s = 1 + Math.random() * 5;
+    x.fillStyle = `rgba(${150 + Math.random() * 50},${125 + Math.random() * 40},${80 + Math.random() * 25},${0.12 + Math.random() * 0.2})`;
+    x.fillRect(Math.random() * 512, Math.random() * 512, s, s);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2.4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 7.9), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  f.rotation.x = -Math.PI / 2; f.position.y = 0.13; f.receiveShadow = true; g.add(f);
+}
+function lantern(g, x, z) {
+  mesh(new THREE.CylinderGeometry(0.045, 0.06, 2.2, 6), M.wood, x, 1.1, z, g);
+  for (let i = 0; i < 3; i++) {
+    mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xd64a2e, transparent: true, opacity: 0.9 }), x, 2.15 + i * 0.2, z, g);
+  }
+  const light = new THREE.PointLight(0xff8b45, 1.6, 7, 2);
+  light.position.set(x, 2.35, z); g.add(light);
+}
+function weaponRack(g, x, z, rot = 0) {
+  const p = new THREE.Group();
+  mesh(new THREE.BoxGeometry(1.7, 0.14, 0.3), M.wood, 0, 0.08, 0, p);
+  for (const sx of [-0.7, 0, 0.7]) {
+    const pole = mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.9, 6), M.wood, sx, 0.95, 0, p);
+    pole.rotation.z = sx * 0.1;
+    const tip = mesh(new THREE.ConeGeometry(0.06, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0x9c9a90, metalness: 0.5, roughness: 0.4 }), sx - sx * 0.2, 1.92, 0, p);
+    tip.rotation.z = sx * 0.1;
+  }
+  p.position.set(x, 0.16, z); p.rotation.y = rot; g.add(p);
+}
+function propCrate(g, x, z, s = 1) {
+  mesh(new THREE.BoxGeometry(0.75 * s, 0.62 * s, 0.75 * s), new THREE.MeshStandardMaterial({ color: 0x5f4527, roughness: 0.95 }), x, 0.31 * s + 0.16, z, g);
+  mesh(new THREE.BoxGeometry(0.78 * s, 0.05, 0.78 * s), M.dark, x, 0.6 * s + 0.16, z, g);
+}
+function table(g, x, z, w = 1.35, d = 0.7) {
+  mesh(new THREE.BoxGeometry(w, 0.08, d), new THREE.MeshStandardMaterial({ color: 0x79552e, roughness: 0.9 }), x, 0.72, z, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 6), M.wood, x + sx * (w / 2 - 0.1), 0.31, z + sz * (d / 2 - 0.1), g);
+  }
+}
+function fenceLine(g, x, z, length = 8, rot = 0) {
+  const p = new THREE.Group();
+  for (let i = -length / 2; i <= length / 2 + 0.01; i += 1.2) {
+    mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), M.wood, i, 0.5, 0, p);
+  }
+  for (const y of [0.38, 0.78]) {
+    mesh(new THREE.BoxGeometry(length, 0.08, 0.08), M.wood, 0, y, 0, p);
+  }
+  p.position.set(x, 0.16, z); p.rotation.y = rot; g.add(p);
 }
 
 const areas = {
@@ -123,22 +190,49 @@ const areas = {
 };
 for (const g of Object.values(areas)) { g.visible = false; scene.add(g); }
 
-// 练功房
+// 练功房：校场内景
 {
   const g = areas.training;
   floor(g, 11, 8.5);
-  wall(g, 0, -4.1, 11);
-  wall(g, -5.35, -1.1, 5.7, 1.1, 0.35, Math.PI / 2);
-  wall(g, 5.35, -1.1, 5.7, 1.1, 0.35, Math.PI / 2);
-  wall(g, -3, 4.1, 5.3); wall(g, 3, 4.1, 5.3);
-  // 院门
-  wall(g, -3.9, 4.1, 1.2, 1.8, 0.4); wall(g, 3.9, 4.1, 1.2, 1.8, 0.4);
-  goldPile(g, 0, -1.3);
-  npc(g, -3.2, 0.5, '书童', M.cloth1);
-  npc(g, 3.2, 0.5, '赌狗', M.cloth2);
-  dummy(g, 0, 2.3);
-  label('练功房', 0, 3.4, -3.4, '#e6c579', 2.4);
-  brazier(g, -4.6, -3.1); brazier(g, 4.6, -3.1);
+  sandFloor(g);
+  // 石砖包边
+  for (const [x, z, w, d] of [[0, -4.05, 11, 0.35], [0, 4.05, 11, 0.35], [-5.3, 0, 0.35, 8.1], [5.3, 0, 0.35, 8.1]]) {
+    mesh(new THREE.BoxGeometry(w, 0.1, d), M.stone, x, 0.18, z, g);
+  }
+  // 后墙 / 屋檐 / 牌匾
+  wall(g, 0, -4.1, 11, 1.5);
+  mesh(new THREE.BoxGeometry(11.4, 0.24, 1.2), M.dark, 0, 1.58, -4.15, g);
+  for (const x of [-4.2, -1.4, 1.4, 4.2]) {
+    mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.55, 7), M.wood, x, 0.78, -3.95, g);
+  }
+  mesh(new THREE.BoxGeometry(3.2, 0.55, 0.14), new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.9 }), 0, 1.9, -3.9, g);
+  g.add(label('镇武馆', 0, 2.45, -3.9, '#e8c77d', 2.0));
+  // 侧墙木栅栏
+  fenceLine(g, -5.35, 0, 8.2, Math.PI / 2);
+  fenceLine(g, 5.35, 0, 8.2, Math.PI / 2);
+  // 前院门
+  wall(g, -3.9, 4.1, 1.2, 1.8, 0.4);
+  wall(g, 3.9, 4.1, 1.2, 1.8, 0.4);
+  // 书案 / 赌桌
+  table(g, -3.2, 0.9, 1.3, 0.65);
+  table(g, 3.2, 0.9, 1.3, 0.65);
+  for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), M.gold, 3.0 + i * 0.1, 0.82, 0.78 + (i % 2) * 0.1, g);
+  for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.3, 0.05, 0.22), new THREE.MeshStandardMaterial({ color: 0x8b6b3e }), -3.35 + i * 0.12, 0.78, 0.88, g);
+  // 饷银堆
+  goldPile(g, 0, -1.6);
+  // NPC 站桌后
+  npc(g, -3.2, -0.15, '书童', M.cloth1, 'clerk');
+  npc(g, 3.2, -0.15, '赌狗', M.cloth2, 'gambler');
+  // 兵器架 / 木人
+  weaponRack(g, -4.4, 1.8, Math.PI / 2);
+  weaponRack(g, 4.4, 1.8, -Math.PI / 2);
+  dummy(g, -1.15, 2.7); dummy(g, 1.15, 2.7);
+  // 灯笼 / 箱子
+  lantern(g, -4.7, 3.3); lantern(g, 4.7, 3.3);
+  propCrate(g, -4.8, -2.9, 0.9); propCrate(g, 4.8, -2.9, 0.8);
+  // 暖色补光
+  const warm = new THREE.PointLight(0xffa45c, 2.2, 9, 2);
+  warm.position.set(0, 2.6, 0); g.add(warm);
 }
 
 // 主城广场：神坛后置，前方整片开阔交战区
