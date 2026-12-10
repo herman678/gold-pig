@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<title>赌狗赌狗越赌越有</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="join" class="join">
+  <h1>赌狗赌狗越赌越有</h1>
+  <p>1–4 人 · 守雕像 · 打金读书 · 10 波</p>
+  <input id="name" maxlength="12" placeholder="输入昵称">
+  <button id="enter">进入准备广场</button>
+  <small>手机横屏体验更好</small>
+</div>
+
+<div id="lobby" class="hidden overlay">
+  <h2>准备广场</h2>
+  <p class="muted">当前版本只有一个英雄，所有人属性相同</p>
+  <div class="heroes">
+    <button data-hero="warrior" class="sel"><b>战士</b><span>当前唯一英雄 · 所有人同属性</span></button>
+  </div>
+  <div id="lobbyPlayers" class="players"></div>
+  <div id="lobbyHint" class="muted"></div>
+  <button id="readyBtn" class="big">准备</button>
+</div>
+
+<div id="game" class="hidden">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="stat"><b id="gold">0</b><span>金币</span></div>
+    <div class="stat"><b id="goldLv">1</b><span>金币等级</span></div>
+    <div class="stat"><b id="pigs">0</b><span>金猪</span></div>
+    <div class="stat"><b id="atk">3</b><span>攻击</span></div>
+    <div class="stat"><b id="spd">1.0</b><span>攻速</span></div>
+    <div class="stat"><b id="gain">2</b><span>打金</span></div>
+  </div>
+  <div id="topStatus">
+    <div id="waveText">准备阶段</div>
+    <div id="statueBar"><i id="statueFill"></i><span id="statueText">雕像 5000 / 5000</span></div>
+    <div id="timerText"></div>
+  </div>
+  <div id="actions">
+    <div id="tiers">
+      <button data-tier="1">1 级金币</button>
+      <button data-tier="2">2 级金币</button>
+      <button data-tier="3">3 级金币</button>
+    </div>
+    <button data-up="attack">读书·攻击 <em id="cAttack"></em></button>
+    <button data-up="speed">读书·攻速 <em id="cSpeed"></em></button>
+    <button data-up="gain">读书·打金 <em id="cGain"></em></button>
+    <button id="pigBtn">合金猪 <em>1000</em></button>
+  </div>
+  <div id="hint">WASD / 左侧拖动移动 · 靠近目标自动攻击 · 回练功房打金</div>
+  <div id="toast"></div>
+</div>
+
+<div id="result" class="hidden overlay">
+  <h2 id="resultTitle">胜利</h2>
+  <p id="resultText"></p>
+  <button id="againBtn" class="big">重新开一局</button>
+</div>
+
+<script src="/game.js"></script>
+</body>
+</html>

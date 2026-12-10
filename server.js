@@ -1,0 +1,397 @@
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
+const PUBLIC = path.join(__dirname, 'public');
+const TICK = 1 / 20;
+const BROADCAST = 1 / 10;
+const PREP_TIME = Number(process.env.PREP_TIME || 240);
+const WAVE_INTERVAL = Number(process.env.WAVE_INTERVAL || 180);
+const TOTAL_WAVES = 10;
+const RESPAWN_TIME = 15;
+// 雕像按“被攻击次数”扣血，和小怪攻击力无关。
+// 小怪 1 点/次，BOSS 4 点/次。
+// 400 点：第 1 波不守约 1 分钟掉完，后期波次约 20–30 秒。
+const STATUE_MAX = 400;
+
+const rooms = [
+  { id: 'r1', name: '练功房 1', x: 70, y: 80, w: 390, h: 260, node: 'n1' },
+  { id: 'r2', name: '练功房 2', x: 1140, y: 80, w: 390, h: 260, node: 'n2' },
+  { id: 'r3', name: '练功房 3', x: 70, y: 660, w: 390, h: 260, node: 'n3' },
+  { id: 'r4', name: '练功房 4', x: 1140, y: 660, w: 390, h: 260, node: 'n4' }
+];
+// 练功房金币包：每包 5 只金币怪，靠近后一刀打全部。
+// 1 级：1 刀清，整包 100 金
+// 2 级：约 5 刀清，整包 250 金
+// 3 级：约 7 刀清，整包 600 金
+const GOLD_TIERS = {
+  1: { hp: 4, reward: 100, name: '1 级金币' },
+  2: { hp: 25, reward: 250, name: '2 级金币' },
+  3: { hp: 35, reward: 600, name: '3 级金币' }
+};
+const PACK_COUNT = 5;
+
+function makePack(roomId, tier = 1) {
+  const cfg = GOLD_TIERS[tier];
+  return {
+    id: 'p_' + roomId, room: roomId, tier,
+    x: rooms.find(r => r.id === roomId).x + 195,
+    y: rooms.find(r => r.id === roomId).y + 130,
+    reward: cfg.reward,
+    monsters: Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp })),
+    clears: 0
+  };
+}
+const packs = Object.fromEntries(rooms.map(r => [r.id, makePack(r.id, 1)]));
+
+const game = {
+  phase: 'lobby',
+  ready: new Set(),
+  countdown: 0,
+  prep: PREP_TIME,
+  wave: 0,
+  waveTimer: 0,
+  waveCleared: false,
+  statue: { x: 800, y: 500, hp: STATUE_MAX, maxHp: STATUE_MAX },
+  monsters: [],
+  nextMonsterId: 1,
+  victory: false,
+  defeat: false,
+  lastEvent: ''
+};
+
+const players = new Map();
+let nextId = 1;
+
+const HEROES = {
+  warrior: { name: '战士', attack: 5, speed: 1.0, gain: 2, hp: 180, color: '#f2b84b' }
+};
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function safeName(raw) {
+  const s = String(raw || '').replace(/[<>]/g, '').trim().slice(0, 12);
+  return s || `玩家${nextId}`;
+}
+function colorFor(id) { return ['#f2b84b', '#59c3ff', '#ff6b8a', '#8ee36b'][id % 4]; }
+function newPlayer(ws, name) {
+  const idx = players.size % 4;
+  const p = {
+    id: nextId++,
+    ws,
+    name: safeName(name),
+    color: colorFor(idx),
+    hero: 'warrior',
+    heroName: HEROES.warrior.name,
+    x: 800 + (idx - 1.5) * 42,
+    y: 610,
+    home: rooms[idx].id,
+    room: 'plaza',
+    gold: 0,
+    totalGold: 0,
+    goldLevel: 1,
+    goldTier: 1,
+    pigs: 0,
+    attack: HEROES.warrior.attack,
+    speed: HEROES.warrior.speed,
+    gain: HEROES.warrior.gain,
+    hp: HEROES.warrior.hp,
+    maxHp: HEROES.warrior.hp,
+    alive: true,
+    respawn: 0,
+    ready: false,
+    atkCd: 0,
+    pigCd: 1,
+    input: { x: 0, y: 0 },
+    lastSeen: Date.now()
+  };
+  players.set(p.id, p);
+  ws.send(JSON.stringify({ type: 'welcome', id: p.id, name: p.name }));
+  return p;
+}
+function publicPlayer(p) {
+  return {
+    id: p.id, name: p.name, color: p.color, hero: p.hero, heroName: p.heroName,
+    x: Math.round(p.x), y: Math.round(p.y), home: p.home, room: p.room,
+    gold: Math.floor(p.gold), goldLevel: p.goldLevel, goldTier: p.goldTier, pigs: p.pigs,
+    attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
+    hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
+    alive: p.alive, ready: p.ready
+  };
+}
+const monsterOut = m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, boss: !!m.boss, level: m.level });
+function state() {
+  return {
+    type: 'state', t: Date.now(), phase: game.phase,
+    countdown: Math.ceil(game.countdown), prep: Math.ceil(game.prep),
+    waveTimer: Math.ceil(game.waveTimer), wave: game.wave, totalWaves: TOTAL_WAVES,
+    waveCleared: game.waveCleared,
+    statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)) },
+    monsters: game.monsters.map(monsterOut),
+    rooms, packs: Object.values(packs).map(pk => ({
+      ...pk,
+      monsters: pk.monsters.map(m => ({ i: m.i, hp: Math.round(m.hp), maxHp: m.maxHp }))
+    })),
+    players: [...players.values()].map(publicPlayer),
+    victory: game.victory, defeat: game.defeat,
+    lastEvent: game.lastEvent
+  };
+}
+function send(p, obj) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(obj)); }
+function broadcast(obj = state()) { for (const p of players.values()) send(p, obj); }
+function alivePlayers() { return [...players.values()].filter(p => p.alive); }
+function roomAt(x, y) { return rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null; }
+function goldPackAt(p) {
+  const r = roomAt(p.x, p.y);
+  if (!r) return null;
+  const pk = packs[r.id];
+  if (!pk || pk.monsters.every(m => m.hp <= 0)) return null;
+  const d = Math.hypot(p.x - pk.x, p.y - pk.y);
+  return d < 150 ? pk : null;
+}
+function nearestMonster(p, range = 105) {
+  let best = null, bestD = range;
+  for (const m of game.monsters) {
+    const d = Math.hypot(p.x - m.x, p.y - m.y);
+    if (d < bestD) { bestD = d; best = m; }
+  }
+  return best;
+}
+function attackTarget(p) {
+  const m = nearestMonster(p);
+  if (m) return { kind: 'monster', obj: m };
+  const pk = goldPackAt(p);
+  if (pk) return { kind: 'pack', obj: pk };
+  return null;
+}
+function applyGold(p, amount) {
+  p.gold += amount; p.totalGold += amount;
+}
+function damageMonster(p, m) {
+  m.hp -= p.attack;
+  applyGold(p, p.gain);
+  if (m.hp <= 0) {
+    const i = game.monsters.indexOf(m);
+    if (i >= 0) game.monsters.splice(i, 1);
+    applyGold(p, m.boss ? 300 : 10 + m.level * 2);
+    if (m.boss && game.wave >= TOTAL_WAVES) {
+      game.phase = 'victory'; game.victory = true; game.lastEvent = '第 10 波 BOSS 被击败，胜利！';
+    }
+  }
+}
+function damagePack(p, pk) {
+  // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
+  for (const m of pk.monsters) if (m.hp > 0) m.hp -= p.attack;
+  if (pk.monsters.every(m => m.hp <= 0)) {
+    applyGold(p, pk.reward);
+    pk.clears += 1;
+    const cfg = GOLD_TIERS[pk.tier];
+    pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
+    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${pk.reward} 金币`;
+  }
+}
+function spawnMonster(boss = false, wave = game.wave) {
+  const level = wave;
+  const hp = boss ? 1200 + wave * 260 : 60 + wave * 32;
+  const m = {
+    id: game.nextMonsterId++, x: 760 + Math.random() * 80, y: 10,
+    hp, maxHp: hp, boss, level,
+    // 小怪对玩家只增加血量，伤害固定；BOSS 输出更高。
+    damage: boss ? 40 + wave * 3 : 8,
+    // 对雕像只算攻击次数：小怪 1，BOSS 4。
+    statueHits: boss ? 4 : 1,
+    atkInterval: boss ? 1.5 : 1,
+    speed: boss ? 34 : 42 + Math.min(18, wave)
+  };
+  game.monsters.push(m);
+  return m;
+}
+function beginWave(n) {
+  game.wave = n;
+  const count = 6 + n * 2;
+  for (let i = 0; i < count; i++) spawnMonster(false, n);
+  if (n % 5 === 0) spawnMonster(true, n);
+  game.prep = 0;
+  game.waveTimer = 0;
+  game.waveCleared = false;
+  game.lastEvent = `第 ${n} 波开始${n % 5 === 0 ? '（BOSS）' : ''}`;
+}
+function startGame() {
+  game.phase = 'playing'; game.ready.clear(); game.victory = false; game.defeat = false;
+  game.prep = PREP_TIME; game.wave = 0; game.waveTimer = 0; game.waveCleared = false;
+  game.monsters = []; game.nextMonsterId = 1;
+  for (const r of rooms) packs[r.id] = makePack(r.id, 1);
+  game.statue.hp = STATUE_MAX; game.lastEvent = '开局：先去练功房打金币，4 分钟后第一波';
+  for (const p of players.values()) {
+    p.ready = false; p.gold = 0; p.totalGold = 0; p.goldLevel = 1; p.goldTier = 1; p.pigs = 0;
+    p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
+    p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
+    p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
+    p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
+  }
+}
+function resetToLobby() {
+  game.phase = 'lobby'; game.countdown = 0; game.prep = PREP_TIME; game.wave = 0;
+  game.waveTimer = 0; game.monsters = []; game.victory = false; game.defeat = false;
+  game.statue.hp = STATUE_MAX; game.lastEvent = '等待玩家准备';
+  for (const p of players.values()) {
+    p.ready = false; p.alive = true; p.hp = p.maxHp; p.respawn = 0;
+    p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
+  }
+}
+
+function tick(dt) {
+  for (const p of [...players.values()]) {
+    if (Date.now() - p.lastSeen > 45000) { p.ws.terminate(); continue; }
+    const len = Math.hypot(p.input.x, p.input.y) || 1;
+    if (p.input.x || p.input.y) {
+      p.x = clamp(p.x + (p.input.x / len) * 190 * dt, 30, 1570);
+      p.y = clamp(p.y + (p.input.y / len) * 190 * dt, 40, 960);
+    }
+    const r = roomAt(p.x, p.y); p.room = r ? r.id : 'plaza';
+
+    if (game.phase === 'lobby' || game.phase === 'victory' || game.phase === 'defeat') continue;
+
+    if (!p.alive) {
+      p.respawn -= dt;
+      if (p.respawn <= 0) {
+        p.alive = true; p.hp = p.maxHp; p.x = 800; p.y = 610;
+      }
+      continue;
+    }
+
+    p.atkCd -= dt;
+    if (p.atkCd <= 0) {
+      const t = attackTarget(p);
+      if (t) {
+        if (t.kind === 'monster') damageMonster(p, t.obj); else damagePack(p, t.obj);
+        p.atkCd = 1 / Math.max(0.2, p.speed);
+      } else p.atkCd = 0.1;
+    }
+
+    p.pigCd -= dt;
+    if (p.pigCd <= 0) { if (p.pigs > 0) applyGold(p, p.pigs * 2 * dt); p.pigCd = 1; }
+  }
+
+  if (game.phase === 'lobby') {
+    if (game.ready.size > 0 && game.ready.size === players.size) {
+      game.countdown -= dt;
+      if (game.countdown <= 0) startGame();
+    } else { game.countdown = 5; }
+    return;
+  }
+  if (game.phase !== 'playing') return;
+
+  if (game.prep > 0) {
+    game.prep -= dt;
+    if (game.prep <= 0) beginWave(1);
+  } else if (game.monsters.length === 0 && game.wave > 0) {
+    // 清完一波：雕像回满，休息 3 分钟后下一波。
+    if (!game.waveCleared) {
+      game.waveCleared = true;
+      game.statue.hp = game.statue.maxHp;
+      game.waveTimer = WAVE_INTERVAL;
+      game.lastEvent = `第 ${game.wave} 波已清空，雕像恢复，${WAVE_INTERVAL}s 后下一波`;
+    }
+    game.waveTimer -= dt;
+    if (game.waveTimer <= 0 && game.wave < TOTAL_WAVES) beginWave(game.wave + 1);
+  }
+
+  const alive = alivePlayers();
+  for (const m of [...game.monsters]) {
+    // 只攻击附近的玩家；玩家躲在练功房不会把怪拉走。
+    // 附近没有活人，就继续冲雕像。
+    let target = null, bestD = m.boss ? 220 : 170;
+    for (const p of alive) {
+      const d = Math.hypot(p.x - m.x, p.y - m.y);
+      if (d < bestD) { bestD = d; target = p; }
+    }
+    if (!target) target = game.statue;
+    const dx = target.x - m.x, dy = target.y - m.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > 30) {
+      m.x += (dx / d) * m.speed * dt;
+      m.y += (dy / d) * m.speed * dt;
+    } else {
+      m.cd = (m.cd || 0) - dt;
+      if (m.cd <= 0) {
+        m.cd = m.atkInterval || 1;
+        if (target === game.statue) {
+          // 雕像只受攻击次数影响：小怪 1，BOSS 4。
+          game.statue.hp -= m.statueHits || 1;
+          if (game.statue.hp <= 0) { game.statue.hp = 0; game.phase = 'defeat'; game.defeat = true; game.lastEvent = '雕像被摧毁，游戏失败'; }
+        } else {
+          target.hp -= m.damage;
+          if (target.hp <= 0) {
+            target.hp = 0; target.alive = false; target.respawn = RESPAWN_TIME;
+            game.lastEvent = `${target.name} 倒下了`;
+          }
+        }
+      }
+    }
+  }
+}
+
+const server = http.createServer((req, res) => {
+  let url = req.url.split('?')[0];
+  if (url === '/') url = '/index.html';
+  const file = path.join(PUBLIC, path.normalize(url).replace(/^(\.\.[/\\])+/, ''));
+  if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404); res.end('not found'); return;
+  }
+  const ext = path.extname(file);
+  const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }[ext] || 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+});
+
+const wss = new WebSocketServer({ server });
+wss.on('connection', ws => {
+  ws.on('message', raw => {
+    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    let p = [...players.values()].find(x => x.ws === ws);
+    if (msg.type === 'join' && !p) { p = newPlayer(ws, msg.name); send(p, state()); return; }
+    if (!p) return;
+    p.lastSeen = Date.now();
+    if (msg.type === 'input') {
+      p.input.x = clamp(Number(msg.x) || 0, -1, 1);
+      p.input.y = clamp(Number(msg.y) || 0, -1, 1);
+    } else if (msg.type === 'hero' && game.phase === 'lobby') {
+      const h = HEROES[msg.hero];
+      if (h) { p.hero = msg.hero; p.heroName = h.name; p.color = h.color; p.maxHp = h.hp; p.hp = h.hp; }
+    } else if (msg.type === 'ready' && game.phase === 'lobby') {
+      p.ready = !p.ready;
+      if (p.ready) game.ready.add(p.id); else game.ready.delete(p.id);
+    } else if (msg.type === 'upgrade' && game.phase === 'playing') {
+      const costs = { attack: 40 * p.attack, speed: 100 * Math.round(p.speed * 5), gain: 70 * p.gain };
+      const cost = Math.floor(costs[msg.stat] || 0);
+      if (cost > 0 && p.gold >= cost) {
+        p.gold -= cost;
+        if (msg.stat === 'attack') p.attack += 2;
+        if (msg.stat === 'speed') p.speed = Math.min(6, p.speed + 0.2);
+        if (msg.stat === 'gain') p.gain += 1;
+      } else send(p, { type: 'toast', text: '金币不足' });
+    } else if (msg.type === 'pig' && game.phase === 'playing') {
+      if (p.gold >= 1000) { p.gold -= 1000; p.pigs += 1; }
+      else send(p, { type: 'toast', text: '需要 1000 金币' });
+    } else if (msg.type === 'tier' && game.phase === 'playing') {
+      const tier = Number(msg.tier);
+      if (GOLD_TIERS[tier]) {
+        p.goldTier = tier;
+        const r = roomAt(p.x, p.y);
+        if (r) packs[r.id] = makePack(r.id, tier);
+      }
+    } else if (msg.type === 'restart') {
+      resetToLobby();
+    }
+  });
+  ws.on('close', () => { for (const [id, p] of players) if (p.ws === ws) players.delete(id); });
+});
+
+setInterval(() => tick(TICK), TICK * 1000);
+setInterval(() => broadcast(state()), BROADCAST * 1000);
+server.listen(PORT, HOST, () => console.log(`GOLD_PIG_READY http://${HOST}:${PORT}`));
