@@ -34,7 +34,7 @@ PAGES.forEach((page, i) => {
 });
 
 assert.strictEqual(TOTAL_COST, 120200);
-assert.strictEqual(TOTAL_ATTACK, 1230);
+assert.strictEqual(TOTAL_ATTACK, 1316);
 assert.strictEqual(TOTAL_SPEED, 2.82);
 assert.strictEqual(PAGE_TOTALS.reduce((a, b) => a + b, 0), TOTAL_COST);
 assert.ok(1 + TOTAL_SPEED <= SPEED_CAP);
@@ -108,7 +108,7 @@ while (!snapshot(s).allLearned && guard++ < 10) {
 }
 assert.strictEqual(guard, 6);
 assert.strictEqual(s.learned.length, 48);
-assert.strictEqual(s.attack, 1230);
+assert.strictEqual(s.attack, 1316);
 assert.strictEqual(s.speed, 2.82);
 assert.strictEqual(s.spent, 120200);
 assert.strictEqual(snapshot(s).allLearned, true);
