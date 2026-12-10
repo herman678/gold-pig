@@ -79,6 +79,7 @@ function connect(name, email) {
     } else if (msg.type === 'toast') toast(msg.text);
     else if (msg.type === 'notice') showNotice(msg.text, msg.color);
     else if (msg.type === 'levelup') showNotice(`升级！Lv.${msg.level} ${msg.title} · 攻击 ${msg.attack} · 生命 ${msg.maxHp}`, '#f2c96b');
+    else if (msg.type === 'rankup') showNotice(`晋升【${msg.name}】！解锁 ${msg.cap} 级上限 · 攻击 +${msg.attack} · 生命 +${msg.hp}`, '#ff9a3d');
   };
   ws.onclose = () => toast('连接断开，刷新重试');
 }
@@ -109,6 +110,8 @@ document.getElementById('highBtn').onclick = () => { if (ws && ws.readyState ===
 document.getElementById('tpRoom').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'room' })); };
 document.getElementById('tpHome').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'home' })); };
 document.getElementById('earlyBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'early_wave' })); };
+document.getElementById('examBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'exam_start' })); };
+document.getElementById('examGiveupBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'exam_giveup' })); };
 document.getElementById('crowdBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'crowd_fund' })); };
 document.getElementById('summonBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'summon_savedboss' })); };
 document.getElementById('giveupBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'giveup_savedboss' })); };
@@ -407,8 +410,19 @@ function updateUI() {
     document.getElementById('gain').textContent = me.gain;
     document.getElementById('kills').textContent = me.killShop ? me.killShop.kills : 0;
     document.getElementById('level').textContent = me.level || 1;
-    document.getElementById('levelTitle').textContent = me.levelTitle || '哨官';
-    document.getElementById('xp').textContent = (me.xp || 0) + '/' + (me.xpNeed || 0);
+    document.getElementById('levelTitle').textContent = me.levelTitle || '新兵';
+    const cap = me.levelCap || 15;
+    document.getElementById('xp').textContent = `${me.xp || 0}/${me.xpNeed || 0}` + (me.level >= cap ? ` · 上限${cap}` : '');
+    const examBar = document.getElementById('examBar');
+    const examOn = state.phase === 'playing' && me.room === me.home && (me.canExam || me.examActive);
+    examBar.classList.toggle('hidden', !examOn);
+    if (examOn) {
+      document.getElementById('examText').textContent = me.examActive
+        ? `考官：${me.examName} ${me.examHp}/${me.examMaxHp}`
+        : `官职瓶颈：Lv.${cap} · ${me.exam ? me.exam.bossName : '已满级'}`;
+      document.getElementById('examBtn').classList.toggle('hidden', !!me.examActive);
+      document.getElementById('examGiveupBtn').classList.toggle('hidden', !me.examActive);
+    }
     document.querySelectorAll('#tiers button').forEach(b => b.classList.toggle('sel', Number(b.dataset.tier) === me.goldTier));
     const homeNames = { r1: '1 号（左上）', r2: '2 号（右上）', r3: '3 号（左下）', r4: '4 号（右下）' };
     document.getElementById('hint').textContent = `你的练功房：${homeNames[me.home] || me.home} · WASD/左侧摇杆走进去 · 靠近金币自动打`;
@@ -619,6 +633,21 @@ function draw() {
       ctx.fillStyle = '#a34b2c'; ctx.fill(); ctx.strokeStyle = '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
     }
     const bw = m.boss?100:40; ctx.fillStyle='#3a0c08'; ctx.fillRect(p.x-bw/2,p.y+24,bw,4); ctx.fillStyle='#ff5c3d'; ctx.fillRect(p.x-bw/2,p.y+24,bw*Math.max(0,m.hp/m.maxHp),4);
+  }
+
+  const meDraw = state.players.find(pl => pl.id === myId);
+  if (meDraw && meDraw.examActive) {
+    const pk = state.packs.find(pk => pk.room === meDraw.home);
+    if (pk) {
+      const p = worldToScreen(pk.x, pk.y - 40);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 32, 0, Math.PI*2);
+      ctx.fillStyle = '#4a0e12'; ctx.fill(); ctx.strokeStyle = '#ffb04a'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#ffe0b0'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(meDraw.examName || '官职考官', p.x, p.y + 4); ctx.textAlign = 'left';
+      const bw = 140;
+      ctx.fillStyle = '#240707'; ctx.fillRect(p.x - bw/2, p.y + 38, bw, 7);
+      ctx.fillStyle = '#ff9a3d'; ctx.fillRect(p.x - bw/2, p.y + 38, bw * Math.max(0, meDraw.examHp / Math.max(1, meDraw.examMaxHp)), 7);
+    }
   }
 
   if (state.savedBoss && state.savedBoss.hp > 0) {

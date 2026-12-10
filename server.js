@@ -139,8 +139,13 @@ function newPlayer(ws, name, email) {
     maxHp: HEROES.warrior.hp,
     level: 1,
     xp: 0,
+    rank: 0,
+    rankAttack: 0,
+    rankHp: 0,
     levelAttack: 0,
     levelHp: 0,
+    examActive: false,
+    examBoss: null,
     alive: true,
     respawn: 0,
     ready: false,
@@ -154,6 +159,7 @@ function newPlayer(ws, name, email) {
   return p;
 }
 function publicPlayer(p) {
+  const lv = levels.snapshot(p);
   return {
     id: p.id, name: p.name, color: p.color, hero: p.hero, heroName: p.heroName,
     email: p.email,
@@ -167,12 +173,22 @@ function publicPlayer(p) {
       return s;
     })(),
     attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
-    level: p.level,
-    xp: p.xp,
-    xpNeed: p.level >= levels.MAX_LEVEL ? 0 : levels.xpToNext(p.level),
-    levelTitle: levels.titleFor(p.level),
-    levelAttack: p.levelAttack,
-    levelHp: p.levelHp,
+    level: lv.level,
+    xp: lv.xp,
+    xpNeed: lv.need,
+    levelTitle: lv.rankName,
+    levelCap: lv.cap,
+    rank: lv.rank,
+    canExam: lv.canExam,
+    exam: lv.exam,
+    examActive: lv.examActive,
+    examHp: p.examBoss ? Math.max(0, Math.round(p.examBoss.hp)) : 0,
+    examMaxHp: p.examBoss ? p.examBoss.maxHp : 0,
+    examName: p.examBoss ? p.examBoss.name : null,
+    rankAttack: lv.rankAttack,
+    rankHp: lv.rankHp,
+    levelAttack: lv.levelAttack,
+    levelHp: lv.levelHp,
     cardResult: p.cardResult || null,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
     alive: p.alive, ready: p.ready
@@ -234,6 +250,7 @@ function nearestMonster(p, range = 105) {
   return best;
 }
 function attackTarget(p) {
+  if (p.examActive && p.examBoss && p.room === p.home) return { kind: 'exam', obj: p.examBoss };
   const sb = game.savedBoss;
   if (sb && sb.hp > 0 && Math.hypot(p.x - sb.x, p.y - sb.y) < 160) return { kind: 'savedboss', obj: sb };
   const m = nearestMonster(p);
@@ -252,13 +269,14 @@ function grantXp(p, amount, source = '') {
   if (!p) return;
   const r = levels.addXp(p, amount);
   if (r.levels > 0) {
-    p.levelAttack = levels.attackBonus(p.level);
-    p.levelHp = levels.hpBonus(p.level);
+    p.levelAttack = levels.attackBonus(p);
+    p.levelHp = levels.hpBonus(p);
     p.maxHp = HEROES.warrior.hp + p.levelHp;
     p.hp = p.maxHp;
     syncBooksStats(p);
-    send(p, { type: 'levelup', level: p.level, title: levels.titleFor(p.level), attack: p.attack, maxHp: p.maxHp });
-    broadcastNotice(`${p.name} 升至 ${p.level} 级 · ${levels.titleFor(p.level)}`, '#f2c96b');
+    const up = levels.snapshot(p);
+    send(p, { type: 'levelup', level: p.level, title: up.rankName, attack: p.attack, maxHp: p.maxHp });
+    broadcastNotice(`${p.name} 升至 ${p.level} 级 · ${up.rankName}`, '#f2c96b');
   }
 }
 function grantWaveXp(killer, amount, source) {
@@ -266,6 +284,71 @@ function grantWaveXp(killer, amount, source) {
   for (const other of players.values()) {
     if (other.id === killer.id) continue;
     if (other.room === 'plaza') grantXp(other, Math.round(amount * 0.5), source);
+  }
+}
+
+function startExam(p) {
+  if (game.phase !== 'playing') return false;
+  if (p.examActive) return false;
+  if (p.room !== p.home) return false;
+  if (!levels.canExam(p)) return false;
+  const rank = levels.RANKS[p.rank];
+  if (!rank.exam) return false;
+  p.examActive = true;
+  p.examBoss = {
+    name: rank.exam.bossName,
+    hp: rank.exam.hp,
+    maxHp: rank.exam.hp,
+    damage: rank.exam.damage,
+    cd: 1.4
+  };
+  game.lastEvent = `${p.name} 在练功房挑战 ${rank.exam.bossName}`;
+  send(p, { type: 'toast', text: `考官已出现：${rank.exam.bossName}` });
+  return true;
+}
+function failExam(p, reason = '挑战失败') {
+  if (!p || !p.examActive) return;
+  p.examActive = false;
+  p.examBoss = null;
+  send(p, { type: 'toast', text: `${reason}，考官已离开，可重新挑战` });
+}
+function winExam(p) {
+  if (!p || !p.examActive) return;
+  p.examActive = false;
+  p.examBoss = null;
+  const res = levels.promote(p);
+  if (!res) return;
+  p.levelAttack = levels.attackBonus(p);
+  p.levelHp = levels.hpBonus(p);
+  p.maxHp = HEROES.warrior.hp + p.levelHp;
+  p.hp = p.maxHp;
+  syncBooksStats(p);
+  send(p, {
+    type: 'rankup', rank: res.rank, name: res.name, cap: res.cap,
+    attack: res.attack, hp: res.hp, maxHp: p.maxHp, attackNow: p.attack
+  });
+  if (res.rank >= 2) broadcastNotice(`${p.name} 晋升【${res.name}】，解锁 ${res.cap} 级上限`, '#ff9a3d');
+  else send(p, { type: 'toast', text: `晋升【${res.name}】，解锁 ${res.cap} 级上限` });
+}
+function damageExamBoss(p, boss) {
+  const hit = playerHit(p);
+  boss.hp -= hit.damage;
+  if (boss.hp <= 0) {
+    boss.hp = 0;
+    winExam(p);
+  }
+}
+function tickExamBoss(p, dt) {
+  if (!p.examActive || !p.examBoss) return;
+  if (!p.alive) { failExam(p, '你已阵亡'); return; }
+  const b = p.examBoss;
+  b.cd -= dt;
+  if (b.cd > 0) return;
+  b.cd = 1.4;
+  p.hp -= b.damage;
+  if (p.hp <= 0) {
+    p.hp = 0; p.alive = false; p.respawn = RESPAWN_TIME;
+    failExam(p, '挑战失败');
   }
 }
 function syncBooksStats(p) {
@@ -336,7 +419,7 @@ function failSavedBoss(reason = '放弃挑战') {
   game.lastEvent = `${reason}：本局结束，不发放存档装备`;
 }
 function damagePack(p, pk) {
-  if (game.lockFarm) return;
+  if (game.lockFarm || p.examActive) return;
   // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
   const hit = playerHit(p);
   for (const m of pk.monsters) if (m.hp > 0) m.hp -= hit.damage;
@@ -419,7 +502,8 @@ function startGame() {
     p.cardResult = null; p.cardAck = false;
     if (p.account) p.gearBonuses = accounts.equippedBonuses(p.account);
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
-    p.level = 1; p.xp = 0; p.levelAttack = 0; p.levelHp = 0;
+    p.level = 1; p.xp = 0; p.rank = 0; p.rankAttack = 0; p.rankHp = 0;
+    p.levelAttack = 0; p.levelHp = 0; p.examActive = false; p.examBoss = null;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     syncBooksStats(p);
     p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
@@ -469,6 +553,7 @@ function tick(dt) {
     if (game.phase === 'lobby' || game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'cards') continue;
 
     if (!p.alive) {
+      if (p.examActive) failExam(p, '你已阵亡');
       p.respawn -= dt;
       if (p.respawn <= 0) {
         p.alive = true; p.hp = p.maxHp; p.x = 800; p.y = 610;
@@ -482,6 +567,7 @@ function tick(dt) {
       if (t) {
         if (t.kind === 'monster') damageMonster(p, t.obj);
         else if (t.kind === 'savedboss') damageSavedBoss(p, t.obj);
+        else if (t.kind === 'exam') damageExamBoss(p, t.obj);
         else damagePack(p, t.obj);
         p.atkCd = 1 / Math.max(0.2, p.speed);
       } else p.atkCd = 0.1;
@@ -489,6 +575,7 @@ function tick(dt) {
 
     p.pigCd -= dt;
     if (p.pigCd <= 0) { if (p.pigs > 0) applyGold(p, p.pigs * 2 * dt); p.pigCd = 1; }
+    tickExamBoss(p, dt);
   }
 
   if (game.phase === 'lobby') {
@@ -643,6 +730,13 @@ wss.on('connection', ws => {
           if (r.jackpot) broadcastNotice(`${p.name} 在高阶杀敌抽奖中抽中【${r.name}】：${r.desc}`, '#ff9a3d');
         }
       }
+    } else if (msg.type === 'exam_start' && game.phase === 'playing') {
+      if (p.room !== p.home) send(p, { type: 'toast', text: '回自己的练功房才能挑战考官' });
+      else if (p.examActive) send(p, { type: 'toast', text: '考官已经在场' });
+      else if (!levels.canExam(p)) send(p, { type: 'toast', text: '等级或官职条件不足' });
+      else if (!startExam(p)) send(p, { type: 'toast', text: '现在不能挑战考官' });
+    } else if (msg.type === 'exam_giveup') {
+      if (p.examActive) failExam(p, '已放弃挑战');
     } else if (msg.type === 'teleport' && game.phase === 'playing') {
       if (!p.alive) send(p, { type: 'toast', text: '复活后才能传送' });
       else {

@@ -107,3 +107,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f4e7c5;
 #notice.hidden{display:none}
 #notice .q{font-weight:800}
 
+
+#examBar{position:absolute;left:12px;bottom:86px;z-index:8;display:flex;align-items:center;gap:6px;background:#120d08e8;border:1px solid #7a5b2d;padding:6px 9px;border-radius:8px;font-size:11px;color:#e2c584}
+#examBar.hidden{display:none}
+#examBar button{padding:6px 10px;border:1px solid #8e6a34;border-radius:5px;background:#352510;color:#f0d59a;font-size:10px;cursor:pointer}
+#examBar button.hidden{display:none}
+
