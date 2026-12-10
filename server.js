@@ -38,6 +38,21 @@ const GOLD_TIERS = {
 };
 const PACK_COUNT = 5;
 
+// 十波清兵入关表（单人基础值；多人按人数缩放血量）
+const WAVES = {
+  1: { count: 20, hp: 120, damage: 15, name: '建州前哨斥候' },
+  2: { count: 22, hp: 260, damage: 25, name: '辽东轻骑兵' },
+  3: { count: 25, hp: 520, damage: 40, name: '红衣炮手小队' },
+  4: { count: 25, hp: 1050, damage: 60, name: '八旗披甲悍卒' },
+  5: { guards: 15, guardHp: 1300, guardDamage: 60, bossHp: 18000, bossDamage: 120, bossName: '关隘大将·莽古尔泰先锋' },
+  6: { count: 28, hp: 2400, damage: 95, name: '漠南精锐马队' },
+  7: { count: 28, hp: 4800, damage: 135, name: '铁浮屠重甲营' },
+  8: { count: 30, hp: 9500, damage: 185, name: '关外神箭营' },
+  9: { count: 32, hp: 18000, damage: 240, name: '正白旗铁骑军' },
+  10: { guards: 20, guardHp: 24000, guardDamage: 185, bossHp: 120000, bossDamage: 350, bossName: '摄政亲王·多尔衮' }
+};
+const MULTI_HP = (online) => 1 + 0.65 * (Math.max(1, online) - 1);
+
 function makePack(roomId, tier = 1) {
   const cfg = GOLD_TIERS[tier];
   return {
@@ -135,7 +150,7 @@ function publicPlayer(p) {
     alive: p.alive, ready: p.ready
   };
 }
-const monsterOut = m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, boss: !!m.boss, level: m.level });
+const monsterOut = m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, boss: !!m.boss, level: m.level, name: m.name });
 function state() {
   return {
     type: 'state', t: Date.now(), phase: game.phase,
@@ -229,14 +244,13 @@ function damagePack(p, pk) {
     game.lastEvent = `${p.name} 清空 ${cfg.name}，+${reward} 军饷`;
   }
 }
-function spawnMonster(boss = false, wave = game.wave) {
-  const level = wave;
-  const hp = boss ? 1200 + wave * 260 : 60 + wave * 32;
+function spawnMonster({ boss = false, wave = game.wave, hp = 100, damage = 10, name = '' } = {}) {
+  const online = Math.max(1, players.size);
+  const scaledHp = Math.round(hp * MULTI_HP(online));
   const m = {
     id: game.nextMonsterId++, x: 760 + Math.random() * 80, y: 10,
-    hp, maxHp: hp, boss, level,
-    // 小怪对玩家只增加血量，伤害固定；BOSS 输出更高。
-    damage: boss ? 40 + wave * 3 : 8,
+    hp: scaledHp, maxHp: scaledHp, boss, level: wave, name,
+    damage,
     // 对雕像只算攻击次数：小怪 1，BOSS 4。
     statueHits: boss ? 4 : 1,
     atkInterval: boss ? 1.5 : 1,
@@ -247,13 +261,22 @@ function spawnMonster(boss = false, wave = game.wave) {
 }
 function beginWave(n) {
   game.wave = n;
-  const count = 6 + n * 2;
-  for (let i = 0; i < count; i++) spawnMonster(false, n);
-  if (n % 5 === 0) spawnMonster(true, n);
+  const cfg = WAVES[n];
+  if (!cfg) return;
+  if (cfg.bossHp) {
+    for (let i = 0; i < cfg.guards; i++) {
+      spawnMonster({ wave: n, hp: cfg.guardHp, damage: cfg.guardDamage, name: '亲卫' });
+    }
+    spawnMonster({ boss: true, wave: n, hp: cfg.bossHp, damage: cfg.bossDamage, name: cfg.bossName });
+  } else {
+    for (let i = 0; i < cfg.count; i++) {
+      spawnMonster({ wave: n, hp: cfg.hp, damage: cfg.damage, name: cfg.name });
+    }
+  }
   game.prep = 0;
   game.waveTimer = 0;
   game.waveCleared = false;
-  game.lastEvent = `第 ${n} 波开始${n % 5 === 0 ? '（BOSS）' : ''}`;
+  game.lastEvent = `第 ${n} 波：${cfg.bossName || cfg.name}`;
 }
 function startGame() {
   game.phase = 'playing'; game.ready.clear(); game.victory = false; game.defeat = false;
