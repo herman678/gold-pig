@@ -99,4 +99,7 @@ http://192.168.1.13:3000/
 - `DESIGN.md`：完整设计
 - `HANDOFF.md`：协作交接
 - `docs/ART_BRIEF.md`：美术需求简报
+- `docs/ART_DIRECTION.md`：美术方向与 P0 样稿
+- `docs/art/p0/`：4 张透明概念样稿
 - `docs/screenshots/`：当前原型截图
+- `art/PIXELLAB_TASKS.md`：PixelLab 生产清单
