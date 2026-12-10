@@ -5,6 +5,12 @@ const ctx = cv.getContext('2d');
 const IMG = {};
 for (const [key, src] of Object.entries({
   commander: '/assets/p0/commander.png',
+  commander0: '/assets/p0/commander-red.png?v=2',
+  commander1: '/assets/p0/commander-teal.png?v=2',
+  commander2: '/assets/p0/commander-gold.png?v=2',
+  commander3: '/assets/p0/commander-indigo.png?v=2',
+  bossGuard: '/assets/p0/boss-guard.png',
+  bossPrince: '/assets/p0/boss-prince.png',
   scout: '/assets/p0/scout.png',
   dummy: '/assets/p0/dummy.png',
   altar: '/assets/p0/altar.png',
@@ -462,14 +468,20 @@ function draw() {
 
   for (const m of state.monsters) {
     const p = worldToScreen(m.x,m.y);
-    if (!m.boss && IMG.scout.complete && IMG.scout.naturalWidth) {
+    if (m.boss) {
+      const bossImg = (m.name || '').includes('多尔衮') ? IMG.bossPrince : IMG.bossGuard;
+      if (bossImg.complete && bossImg.naturalWidth) {
+        const size = (m.name || '').includes('多尔衮') ? 128 : 96;
+        ctx.drawImage(bossImg, p.x - size / 2, p.y - size + 18, size, size);
+      } else {
+        ctx.beginPath(); ctx.arc(p.x,p.y,30,0,Math.PI*2);
+        ctx.fillStyle = '#8c2b1e'; ctx.fill(); ctx.strokeStyle = '#ff7b5a'; ctx.lineWidth = 3; ctx.stroke();
+      }
+    } else if (IMG.scout.complete && IMG.scout.naturalWidth) {
       ctx.drawImage(IMG.scout, p.x - 24, p.y - 40, 48, 48);
     } else {
-      ctx.beginPath(); ctx.arc(p.x,p.y,m.boss?30:14,0,Math.PI*2);
-      ctx.fillStyle = m.boss ? '#8c2b1e' : '#a34b2c'; ctx.fill();
-      ctx.strokeStyle = m.boss ? '#ff7b5a' : '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
-      if (m.boss) { ctx.fillStyle='#ffd0c0'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.fillText('BOSS',p.x,p.y+4); ctx.textAlign='left'; }
-      else { ctx.fillStyle='#fff'; ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.fillText(m.level,p.x,p.y+4); ctx.textAlign='left'; }
+      ctx.beginPath(); ctx.arc(p.x,p.y,14,0,Math.PI*2);
+      ctx.fillStyle = '#a34b2c'; ctx.fill(); ctx.strokeStyle = '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
     }
     const bw = m.boss?100:40; ctx.fillStyle='#3a0c08'; ctx.fillRect(p.x-bw/2,p.y+24,bw,4); ctx.fillStyle='#ff5c3d'; ctx.fillRect(p.x-bw/2,p.y+24,bw*Math.max(0,m.hp/m.maxHp),4);
   }
@@ -477,8 +489,9 @@ function draw() {
   for (const pl of state.players) {
     const p = worldToScreen(pl.x,pl.y);
     ctx.globalAlpha = pl.alive ? 1 : 0.35;
-    if (IMG.commander.complete && IMG.commander.naturalWidth) {
-      ctx.drawImage(IMG.commander, p.x - 32, p.y - 54, 64, 64);
+    const skin = IMG['commander' + ((pl.id - 1) % 4)] || IMG.commander;
+    if (skin.complete && skin.naturalWidth) {
+      ctx.drawImage(skin, p.x - 32, p.y - 54, 64, 64);
     } else {
       ctx.beginPath(); ctx.arc(p.x,p.y,16,0,Math.PI*2); ctx.fillStyle=pl.color; ctx.fill();
       ctx.strokeStyle=pl.id===myId?'#fff':'#0008'; ctx.lineWidth=3; ctx.stroke();
