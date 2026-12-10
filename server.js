@@ -51,6 +51,7 @@ function makePack(roomId, tier = 1) {
 }
 const packs = Object.fromEntries(rooms.map(r => [r.id, makePack(r.id, 1)]));
 const bookNpcs = rooms.map(r => ({ room: r.id, x: r.x + 60, y: r.y + 215, name: '书童' }));
+const killNpcs = rooms.map(r => ({ room: r.id, x: r.x + 330, y: r.y + 215, name: '赌狗' }));
 
 const game = {
   phase: 'lobby',
@@ -142,8 +143,8 @@ function state() {
     waveTimer: Math.ceil(game.waveTimer), wave: game.wave, totalWaves: TOTAL_WAVES,
     waveCleared: game.waveCleared,
     statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)) },
-    killNpc: { x: 940, y: 500, name: '赌狗' },
     bookNpcs,
+    killNpcs,
     monsters: game.monsters.map(monsterOut),
     rooms, packs: Object.values(packs).map(pk => ({
       ...pk,
@@ -160,6 +161,10 @@ function alivePlayers() { return [...players.values()].filter(p => p.alive); }
 function roomAt(x, y) { return rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null; }
 function nearBookNpc(p) {
   const npc = bookNpcs.find(n => n.room === p.room);
+  return npc ? Math.hypot(p.x - npc.x, p.y - npc.y) < 130 : false;
+}
+function nearKillNpc(p) {
+  const npc = killNpcs.find(n => n.room === p.room);
   return npc ? Math.hypot(p.x - npc.x, p.y - npc.y) < 130 : false;
 }
 function goldPackAt(p) {
@@ -423,8 +428,7 @@ wss.on('connection', ws => {
         if (r) packs[r.id] = makePack(r.id, tier);
       }
     } else if (msg.type === 'killshop_roll' && game.phase === 'playing') {
-      const near = Math.hypot(p.x - 940, p.y - 500) < 120;
-      if (!near) send(p, { type: 'toast', text: '走到中央广场雕像旁找赌狗' });
+      if (!nearKillNpc(p)) send(p, { type: 'toast', text: '走到自己练功房的赌狗旁边' });
       else {
         const r = killshop.roll(p.killShop);
         if (!r.ok) send(p, { type: 'toast', text: r.error });

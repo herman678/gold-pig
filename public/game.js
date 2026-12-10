@@ -113,9 +113,11 @@ cv.addEventListener('pointerdown', e => {
       if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 32) { openBooks(npc); return; }
     }
   }
-  if (state && state.killNpc) {
-    const kn = worldToScreen(state.killNpc.x, state.killNpc.y);
-    if (Math.hypot(e.clientX - kn.x, e.clientY - kn.y) < 34) { openKillshop(); return; }
+  if (state && state.killNpcs) {
+    for (const npc of state.killNpcs) {
+      const p = worldToScreen(npc.x, npc.y);
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 34) { openKillshop(npc); return; }
+    }
   }
   if (e.clientX > innerWidth * 0.55) return;
   joy.active = true; joy.id = e.pointerId; joy.bx = e.clientX; joy.by = e.clientY; joy.x = 0; joy.y = 0;
@@ -144,12 +146,12 @@ function updateKillshop() {
   btn.textContent = k.bonus >= k.maxBonus ? '打金效率已满' : `抽一次（${k.costPerRoll} 杀敌）`;
 }
 
-function openKillshop() {
+function openKillshop(npc) {
   if (!state) return;
   const me = state.players.find(p => p.id === myId);
-  if (!me) return;
-  if (Math.hypot(me.x - state.killNpc.x, me.y - state.killNpc.y) > 140) {
-    toast('走到中央广场雕像旁找赌狗');
+  if (!me || !npc) return;
+  if (Math.hypot(me.x - npc.x, me.y - npc.y) > 140) {
+    toast('走到自己练功房的赌狗旁边');
     return;
   }
   killshopEl.classList.remove('hidden');
@@ -310,13 +312,13 @@ function draw() {
   ctx.fillStyle = '#f2b84b'; ctx.fillRect(st.x-sw/2, st.y+46, sw * Math.max(0, state.statue.hp/state.statue.maxHp), 7);
 
   // 赌狗 NPC
-  if (state.killNpc) {
-    const kn = worldToScreen(state.killNpc.x, state.killNpc.y);
+  for (const npc of state.killNpcs || []) {
+    const kn = worldToScreen(npc.x, npc.y);
     ctx.beginPath(); ctx.arc(kn.x, kn.y, 18, 0, Math.PI*2);
     ctx.fillStyle = '#6b3fa0'; ctx.fill(); ctx.strokeStyle = '#e0b3ff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('赌狗', kn.x, kn.y + 4);
-    ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击抽奖', kn.x, kn.y + 30);
+    ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击兑换', kn.x, kn.y + 30);
     ctx.textAlign = 'left';
   }
 
