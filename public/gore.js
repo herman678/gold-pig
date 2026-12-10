@@ -89,19 +89,21 @@ function makeWarrior(team = 'ming') {
   const armor = enemy ? MAT.steel : MAT.plate;
   const cloth = enemy ? MAT.grey : MAT.red;
 
-  // 腿
-  const legs = new THREE.Group();
-  parts.legs = legs;
+  // 腿（左右独立，方便断脚）
   for (const s of [-1, 1]) {
-    cyl(0.1, 0.12, 0.82, MAT.leather, s * 0.17, 0.42, 0, 'legs', legs, 6);
-    box(0.18, 0.22, 0.3, MAT.leather, s * 0.17, 0.1, 0.04, 'legs', legs);
+    const leg = new THREE.Group();
+    leg.position.set(s * 0.17, 0, 0);
+    const key = s < 0 ? 'legL' : 'legR';
+    parts[key] = leg;
+    cyl(0.1, 0.12, 0.82, MAT.leather, 0, 0.42, 0, key, leg, 6);
+    box(0.18, 0.22, 0.3, MAT.leather, 0, 0.1, 0.04, key, leg);
+    root.add(leg);
   }
   // 战裙
   for (let i = -2; i <= 2; i++) {
-    const plate = box(0.18, 0.3, 0.05, cloth, i * 0.1, 0.78, 0.17, 'torso', legs);
+    const plate = box(0.18, 0.3, 0.05, cloth, i * 0.1, 0.78, 0.17, 'torso', root);
     plate.rotation.x = 0.08;
   }
-  root.add(legs);
 
   // 躯干
   const torso = new THREE.Group();
@@ -172,8 +174,9 @@ enemy.position.set(0, 0, -1.1);
 enemy.rotation.y = Math.PI;
 scene.add(enemy);
 
-// 部位血量
-const enemyParts = { head: 2, armL: 3, armR: 3, torso: 6 };
+// 敌人固定 3 刀死亡；断肢纯视觉，不影响任何数值
+const ENEMY_MAX_HP = 3;
+let enemyHp = ENEMY_MAX_HP;
 const detached = [];
 const bursts = [];
 const decals = [];
@@ -227,10 +230,15 @@ function bloodDecal(pos) {
   if (decals.length > 30) { const old = decals.shift(); scene.remove(old.obj); }
 }
 
-function detachPart(partKey, hitPoint) {
-  if (!goreOn) { enemy.visible = false; return; }
+function detachRandomPart(hitPoint) {
+  if (!goreOn) {
+    enemy.visible = false;
+    return;
+  }
+  const available = ['head', 'armL', 'armR', 'legL', 'legR'].filter(k => enemy.userData.parts[k]);
+  if (!available.length) return;
+  const partKey = available[Math.floor(Math.random() * available.length)];
   const part = enemy.userData.parts[partKey];
-  if (!part) return;
   const world = new THREE.Vector3();
   part.getWorldPosition(world);
   scene.attach(part);
@@ -240,32 +248,27 @@ function detachPart(partKey, hitPoint) {
   detached.push(part);
   delete enemy.userData.parts[partKey];
   dismembered++;
-  bloodBurst(world, partKey === 'head' ? 1.6 : 1.1);
+  bloodBurst(world, partKey === 'head' ? 1.7 : 1.15);
   bloodDecal(world);
-  // 断口
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.08, 8), MAT.blood);
   stump.position.copy(world); stump.position.y = Math.max(0.1, world.y);
   scene.add(stump);
   updateHud();
-  if (partKey === 'head' || partKey === 'torso') {
-    enemy.userData.dead = true;
-    kills++;
-    enemy.rotation.z = partKey === 'head' ? 0 : 1.45;
-    toast(partKey === 'head' ? '斩首！' : '躯干击溃！');
-  } else {
-    toast('断臂！');
-  }
+  if (partKey === 'head') toast('斩首！');
+  else if (partKey.startsWith('arm')) toast('断臂！');
+  else toast('断脚！');
 }
 
-function damagePart(partKey, amount, point) {
+function killEnemy(hitPoint) {
   if (enemy.userData.dead) return;
-  if (enemyParts[partKey] === undefined) return;
-  enemyParts[partKey] -= amount;
-  if (goreOn) bloodBurst(point, 0.55);
-  if (enemyParts[partKey] <= 0) detachPart(partKey, point);
+  enemy.userData.dead = true;
+  kills++;
+  enemy.rotation.z = 1.45;
+  detachRandomPart(hitPoint);
+  updateHud();
 }
 
-function attackAt(point, partKey) {
+function attackAt(point) {
   if (!started || attackCooldown > 0 || enemy.userData.dead) return;
   attackCooldown = 0.45;
   player.userData.swing = 0.25;
@@ -273,8 +276,9 @@ function attackAt(point, partKey) {
   if (d > 2.4) { toast('太远了，靠近再砍'); return; }
   const p = new THREE.Vector3();
   if (point) p.copy(point); else p.set(enemy.position.x, 1.2, enemy.position.z);
-  if (!partKey) partKey = enemy.userData.parts.head ? 'head' : (enemy.userData.parts.armR ? 'armR' : 'torso');
-  damagePart(partKey, 1, p);
+  if (goreOn) bloodBurst(p, 0.55);
+  enemyHp -= 1; // 固定 1 刀，不按部位、不改攻击数值
+  if (enemyHp <= 0) killEnemy(p);
 }
 
 // 点击/触摸：射线命中哪个部位
