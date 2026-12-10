@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const killshop = require('./systems/killshop');
+const books = require('./systems/books');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -49,6 +50,7 @@ function makePack(roomId, tier = 1) {
   };
 }
 const packs = Object.fromEntries(rooms.map(r => [r.id, makePack(r.id, 1)]));
+const bookNpcs = rooms.map(r => ({ room: r.id, x: r.x + 60, y: r.y + 215, name: '书童' }));
 
 const game = {
   phase: 'lobby',
@@ -98,6 +100,7 @@ function newPlayer(ws, name) {
     goldTier: 1,
     pigs: 0,
     killShop: killshop.createState(),
+    books: books.createBooksState(),
     attack: HEROES.warrior.attack,
     speed: HEROES.warrior.speed,
     gain: HEROES.warrior.gain,
@@ -121,6 +124,11 @@ function publicPlayer(p) {
     x: Math.round(p.x), y: Math.round(p.y), home: p.home, room: p.room,
     gold: Math.floor(p.gold), goldLevel: p.goldLevel, goldTier: p.goldTier, pigs: p.pigs,
     killShop: killshop.snapshot(p.killShop),
+    books: (() => {
+      const s = books.snapshot(p.books);
+      s.pageData = [1, 2, 3, 4, 5, 6].map(n => books.getBookPage(p.books, n));
+      return s;
+    })(),
     attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
     alive: p.alive, ready: p.ready
@@ -135,6 +143,7 @@ function state() {
     waveCleared: game.waveCleared,
     statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)) },
     killNpc: { x: 940, y: 500, name: '赌狗' },
+    bookNpcs,
     monsters: game.monsters.map(monsterOut),
     rooms, packs: Object.values(packs).map(pk => ({
       ...pk,
@@ -149,6 +158,10 @@ function send(p, obj) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(obj)
 function broadcast(obj = state()) { for (const p of players.values()) send(p, obj); }
 function alivePlayers() { return [...players.values()].filter(p => p.alive); }
 function roomAt(x, y) { return rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null; }
+function nearBookNpc(p) {
+  const npc = bookNpcs.find(n => n.room === p.room);
+  return npc ? Math.hypot(p.x - npc.x, p.y - npc.y) < 130 : false;
+}
 function goldPackAt(p) {
   const r = roomAt(p.x, p.y);
   if (!r) return null;
@@ -174,6 +187,10 @@ function attackTarget(p) {
 }
 function applyGold(p, amount) {
   p.gold += amount; p.totalGold += amount;
+}
+function syncBooksStats(p) {
+  p.attack = HEROES.warrior.attack + p.books.attack;
+  p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed) * 100) / 100);
 }
 function damageMonster(p, m) {
   m.hp -= p.attack;
@@ -235,8 +252,10 @@ function startGame() {
   for (const p of players.values()) {
     p.ready = false; p.gold = 0; p.totalGold = 0; p.goldLevel = 1; p.goldTier = 1; p.pigs = 0;
     p.killShop = killshop.createState();
+    p.books = books.createBooksState();
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
+    syncBooksStats(p);
     p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
     p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
   }
@@ -373,15 +392,26 @@ wss.on('connection', ws => {
     } else if (msg.type === 'ready' && game.phase === 'lobby') {
       p.ready = !p.ready;
       if (p.ready) game.ready.add(p.id); else game.ready.delete(p.id);
-    } else if (msg.type === 'upgrade' && game.phase === 'playing') {
-      const costs = { attack: 40 * p.attack, speed: 100 * Math.round(p.speed * 5), gain: 70 * p.gain };
-      const cost = Math.floor(costs[msg.stat] || 0);
-      if (cost > 0 && p.gold >= cost) {
-        p.gold -= cost;
-        if (msg.stat === 'attack') p.attack += 2;
-        if (msg.stat === 'speed') p.speed = Math.min(6, p.speed + 0.2);
-        if (msg.stat === 'gain') p.gain += 1;
-      } else send(p, { type: 'toast', text: '金币不足' });
+    } else if ((msg.type === 'book_buy' || msg.type === 'book_batch') && game.phase === 'playing') {
+      if (!nearBookNpc(p)) {
+        send(p, { type: 'toast', text: '走到练功房书童旁边才能读书' });
+      } else if (msg.type === 'book_buy') {
+        const r = books.buyBook(p.books, Number(msg.page), Number(msg.index), Math.floor(p.gold));
+        if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
+        else {
+          p.gold = r.remainingGold;
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: `学会《${r.book.name}》 ${r.book.stat === 'attack' ? '攻击 +' + r.book.value : '攻速 +' + r.book.value}` });
+        }
+      } else {
+        const r = books.buyBatch(p.books, Number(msg.page), Math.floor(p.gold));
+        if (!r.ok) send(p, { type: 'toast', text: r.error + (r.need ? `（还差 ${r.need}）` : '') });
+        else {
+          p.gold = r.remainingGold;
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: `一键学习 ${r.bought.length} 本，花费 ${r.spent} 金` });
+        }
+      }
     } else if (msg.type === 'pig' && game.phase === 'playing') {
       if (p.gold >= 1000) { p.gold -= 1000; p.pigs += 1; }
       else send(p, { type: 'toast', text: '需要 1000 金币' });

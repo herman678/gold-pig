@@ -7,6 +7,7 @@ const lobbyEl = document.getElementById('lobby');
 const gameEl = document.getElementById('game');
 const resultEl = document.getElementById('result');
 const killshopEl = document.getElementById('killshop');
+const booksEl = document.getElementById('books');
 const nameEl = document.getElementById('name');
 const enterEl = document.getElementById('enter');
 const readyBtn = document.getElementById('readyBtn');
@@ -19,6 +20,7 @@ let joy = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0 };
 let camera = { x: 800, y: 500 };
 let lastPhase = '';
 let toastTimer = 0;
+let bookPage = 1;
 
 function toast(text) {
   const el = document.getElementById('toast');
@@ -56,6 +58,10 @@ document.querySelectorAll('.heroes button').forEach(btn => {
 readyBtn.onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'ready' })); };
 document.getElementById('againBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'restart' })); };
 document.getElementById('closeKill').onclick = () => killshopEl.classList.add('hidden');
+document.getElementById('bookClose').onclick = () => booksEl.classList.add('hidden');
+document.getElementById('bookBatch').onclick = () => {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'book_batch', page: bookPage }));
+};
 document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll' })); };
 document.getElementById('killOdds').innerHTML = [
   ['C 小赚', '+2%', '45%'], ['B 手气不错', '+4%', '25%'],
@@ -101,6 +107,12 @@ document.querySelectorAll('#tiers button').forEach(btn => {
 });
 
 cv.addEventListener('pointerdown', e => {
+  if (state && state.bookNpcs) {
+    for (const npc of state.bookNpcs) {
+      const p = worldToScreen(npc.x, npc.y);
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 32) { openBooks(npc); return; }
+    }
+  }
   if (state && state.killNpc) {
     const kn = worldToScreen(state.killNpc.x, state.killNpc.y);
     if (Math.hypot(e.clientX - kn.x, e.clientY - kn.y) < 34) { openKillshop(); return; }
@@ -144,6 +156,61 @@ function openKillshop() {
   updateKillshop();
 }
 
+function openBooks(npc) {
+  if (!state) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || !npc) return;
+  if (Math.hypot(me.x - npc.x, me.y - npc.y) > 140) {
+    toast('走到书童旁边才能读书');
+    return;
+  }
+  bookPage = me.books ? me.books.page : 1;
+  booksEl.classList.remove('hidden');
+  renderBooks();
+}
+
+function renderBooks() {
+  if (!state || booksEl.classList.contains('hidden')) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || !me.books) return;
+  const b = me.books;
+  bookPage = Math.max(1, Math.min(6, bookPage));
+
+  const tabs = document.getElementById('bookTabs');
+  tabs.innerHTML = '';
+  for (const p of b.pages) {
+    const btn = document.createElement('button');
+    btn.textContent = `${p.page} ${p.name}${p.cleared ? ' ✓' : ''}`;
+    btn.disabled = !p.unlocked;
+    if (p.page === bookPage) btn.classList.add('sel');
+    btn.onclick = () => { bookPage = p.page; renderBooks(); };
+    tabs.appendChild(btn);
+  }
+
+  const page = b.pageData.find(p => p.page === bookPage);
+  if (!page) return;
+  document.getElementById('bookInfo').textContent =
+    `${page.name} · 已学 ${page.learnedCount}/8 · 本页总价 ${page.totalCost} 金 · 你当前有 ${me.gold.toLocaleString()} 金`;
+
+  const grid = document.getElementById('bookGrid');
+  grid.innerHTML = '';
+  page.books.forEach((book, i) => {
+    const card = document.createElement('div');
+    card.className = 'book' + (book.learned ? ' learned' : '') + (i === page.nextIndex ? ' next' : '');
+    card.innerHTML = `<b>${book.name}</b><span>${book.stat === 'attack' ? '攻击 +' : '攻速 +'}${book.value}</span><span class="cost">${book.learned ? '已学会' : book.cost + ' 金'}</span>`;
+    card.onclick = () => {
+      if (book.learned || !page.unlocked || page.page !== b.page) return;
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'book_buy', page: bookPage, index: i }));
+    };
+    grid.appendChild(card);
+  });
+
+  const batch = document.getElementById('bookBatch');
+  const canBatch = page.unlocked && page.page === b.page && page.nextIndex >= 0;
+  batch.disabled = !canBatch;
+  batch.textContent = canBatch ? '一键学习本页' : '本页已学完';
+}
+
 function updateUI() {
   if (!state) return;
   const me = state.players.find(p => p.id === myId);
@@ -182,13 +249,11 @@ function updateUI() {
     document.getElementById('spd').textContent = me.speed.toFixed(1);
     document.getElementById('gain').textContent = me.gain;
     document.getElementById('kills').textContent = me.killShop ? me.killShop.kills : 0;
-    document.getElementById('cAttack').textContent = Math.floor(40 * me.attack);
-    document.getElementById('cSpeed').textContent = Math.floor(100 * Math.round(me.speed * 5));
-    document.getElementById('cGain').textContent = Math.floor(70 * me.gain);
     document.querySelectorAll('#tiers button').forEach(b => b.classList.toggle('sel', Number(b.dataset.tier) === me.goldTier));
     const homeNames = { r1: '1 号（左上）', r2: '2 号（右上）', r3: '3 号（左下）', r4: '4 号（右下）' };
     document.getElementById('hint').textContent = `你的练功房：${homeNames[me.home] || me.home} · WASD/左侧摇杆走进去 · 靠近金币自动打`;
     updateKillshop();
+    renderBooks();
   }
   document.getElementById('waveText').textContent = inLobby ? '准备广场' : `第 ${state.wave} / ${state.totalWaves} 波`;
   document.getElementById('statueFill').style.width = Math.max(0, state.statue.hp / state.statue.maxHp * 100) + '%';
@@ -252,6 +317,16 @@ function draw() {
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('赌狗', kn.x, kn.y + 4);
     ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击抽奖', kn.x, kn.y + 30);
+    ctx.textAlign = 'left';
+  }
+
+  for (const npc of state.bookNpcs || []) {
+    const p = worldToScreen(npc.x, npc.y);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2);
+    ctx.fillStyle = '#3d6b8c'; ctx.fill(); ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('书童', p.x, p.y + 4);
+    ctx.font = '9px system-ui'; ctx.fillStyle = '#b9d8ef'; ctx.fillText('点击读书', p.x, p.y + 28);
     ctx.textAlign = 'left';
   }
 

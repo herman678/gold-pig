@@ -49,9 +49,6 @@
       <button data-tier="2">2 级金币</button>
       <button data-tier="3">3 级金币</button>
     </div>
-    <button data-up="attack">读书·攻击 <em id="cAttack"></em></button>
-    <button data-up="speed">读书·攻速 <em id="cSpeed"></em></button>
-    <button data-up="gain">读书·打金 <em id="cGain"></em></button>
     <button id="pigBtn">合金猪 <em>1000</em></button>
   </div>
   <div id="hint">WASD / 左侧拖动移动 · 靠近目标自动攻击 · 回练功房打金</div>
@@ -71,6 +68,17 @@
   <button id="rollBtn" class="big">抽一次</button>
   <div id="killOdds" class="odds"></div>
   <button id="closeKill" class="closebtn">关闭</button>
+</div>
+
+<div id="books" class="hidden overlay bookpanel">
+  <h2>读书</h2>
+  <div id="bookTabs" class="booktabs"></div>
+  <div id="bookInfo" class="bookinfo"></div>
+  <div id="bookGrid" class="bookgrid"></div>
+  <div class="bookactions">
+    <button id="bookBatch">一键学习本页</button>
+    <button id="bookClose" class="closebtn">关闭</button>
+  </div>
 </div>
 
 <script src="/game.js"></script>
