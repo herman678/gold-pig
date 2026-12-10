@@ -1,4 +1,4 @@
-import * as THREE from '/vendor/three/three.module.js';
+﻿import * as THREE from '/vendor/three/three.module.js';
 import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from '/vendor/three/addons/utils/SkeletonUtils.js';
@@ -240,21 +240,21 @@ for (const g of Object.values(areas)) { g.visible = false; scene.add(g); }
   const g = areas.city;
   floor(g, 22, 22);
   // 背墙（神坛靠墙）
-  for (const x of [-10, -6, -2, 2, 6, 10]) wall(g, x, -7.6, 4.1, 2.2, 0.8);
+  for (const x of [-10, -6, -2, 2, 6, 10]) wall(g, x, 7.6, 4.1, 0.55, 0.8);
   for (const x of [-12.5, 12.5]) wall(g, x, 0, 16, 2.2, 0.8, Math.PI / 2);
   // 神坛贴后方高台
-  mesh(new THREE.CylinderGeometry(3.2, 3.45, 0.3, 40), M.stone, 0, 0.2, -6.0, g);
-  mesh(new THREE.CylinderGeometry(2.35, 2.5, 0.3, 40), M.stone, 0, 0.43, -6.0, g);
-  mesh(new THREE.BoxGeometry(1.3, 0.8, 1.3), M.dark, 0, 0.95, -6.0, g);
-  mesh(new THREE.IcosahedronGeometry(0.5, 1), M.gold, 0, 1.65, -6.0, g);
-  g.add(label('镇国神坛', 0, 2.7, -6.0, '#ffd77a', 2.3));
+  mesh(new THREE.CylinderGeometry(3.2, 3.45, 0.3, 40), M.stone, 0, 0.2, 6.0, g);
+  mesh(new THREE.CylinderGeometry(2.35, 2.5, 0.3, 40), M.stone, 0, 0.43, 6.0, g);
+  mesh(new THREE.BoxGeometry(1.3, 0.8, 1.3), M.dark, 0, 0.95, 6.0, g);
+  mesh(new THREE.IcosahedronGeometry(0.5, 1), M.gold, 0, 1.65, 6.0, g);
+  g.add(label('镇国神坛', 0, 2.7, 6.0, '#ffd77a', 2.3));
   // 功能 NPC 全部靠边
   npc(g, -9.2, -2.0, '书童', M.cloth1);
   npc(g, 9.2, -2.0, '赌狗', M.cloth2);
-  npc(g, 8.2, -5.2, 'BOSS 使者', M.cloth1);
+  npc(g, 8.2, 5.2, 'BOSS 使者', M.cloth1);
   // 边缘火盆
-  brazier(g, -9.5, 2.8); brazier(g, 9.5, 2.8);
-  brazier(g, -9.5, -5.0); brazier(g, 9.5, -5.0);
+  brazier(g, -9.5, -2.8); brazier(g, 9.5, -2.8);
+  brazier(g, -9.5, 5.0); brazier(g, 9.5, 5.0);
   // 从城门前线到神坛的中轴石板路
   const road = mesh(new THREE.PlaneGeometry(5, 15), M.stone, 0, 0.02, 0.2, g);
   road.rotation.x = -Math.PI / 2;
@@ -380,7 +380,7 @@ async function main() {
     gate.scale.setScalar(4.5 / s.y);
     const b2 = new THREE.Box3().setFromObject(gate); const c = new THREE.Vector3(); b2.getCenter(c);
     gate.position.x -= c.x; gate.position.z -= c.z;
-    gate.position.y -= b2.min.y; gate.position.z = 7.4; gate.rotation.y = Math.PI;
+    gate.position.y -= b2.min.y; gate.position.z = -7.4; gate.rotation.y = 0;
     gate.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
     areas.city.add(gate);
   }
@@ -461,5 +461,7 @@ main().catch(err => {
   const el = document.getElementById('load');
   el.textContent = '加载失败：' + err.message;
 });
+
+
 
 
