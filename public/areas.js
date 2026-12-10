@@ -57,9 +57,35 @@ const M = {
   gold: new THREE.MeshStandardMaterial({ color: 0xd8a53c, metalness: 0.55, roughness: 0.35 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x4a321c, roughness: 0.95 }),
   skin: new THREE.MeshStandardMaterial({ color: 0xb98a62, roughness: 1 }),
-  cloth1: new THREE.MeshStandardMaterial({ color: 0x4d6c7d, roughness: 0.9 }),
-  cloth2: new THREE.MeshStandardMaterial({ color: 0x5a3d72, roughness: 0.9 })
+  cloth1: new THREE.MeshStandardMaterial({ color: 0x3f5660, roughness: 0.9 }),
+  cloth2: new THREE.MeshStandardMaterial({ color: 0x4a3a50, roughness: 0.9 })
 };
+
+// War3 Reforged 风格：写实低模 + PBR 贴图
+const texLoader = new THREE.TextureLoader();
+function pbr(folder, repeatX, repeatY, tint = 0xffffff, normalScale = 0.7) {
+  const base = `/assets/textures/${folder}/`;
+  const map = texLoader.load(base + 'Color.jpg');
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  const normal = texLoader.load(base + 'NormalGL.jpg');
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  normal.repeat.set(repeatX, repeatY);
+  const rough = texLoader.load(base + 'Roughness.jpg');
+  rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  rough.repeat.set(repeatX, repeatY);
+  return new THREE.MeshStandardMaterial({
+    map, normalMap: normal, roughnessMap: rough,
+    normalScale: new THREE.Vector2(normalScale, normalScale),
+    color: tint, roughness: 1, metalness: 0
+  });
+}
+M.stone = pbr('stone', 2.2, 2.2, 0xb7aa94);
+M.wood = pbr('wood', 2.4, 1.2, 0xc2a379);
+M.sand = pbr('sand', 3.2, 2.4, 0xd3bd95, 0.55);
+M.roof = pbr('roof', 4, 1.5, 0x9a948a);
+M.ground = M.stone;
 
 function mesh(geo, mat, x, y, z, parent) {
   const m = new THREE.Mesh(geo, mat);
@@ -129,18 +155,7 @@ function dummy(g, x, z) {
   p.position.set(x, 0.12, z); g.add(p);
 }
 function sandFloor(g) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-  const x = c.getContext('2d');
-  x.fillStyle = '#c5a875'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2200; i++) {
-    const s = 1 + Math.random() * 5;
-    x.fillStyle = `rgba(${150 + Math.random() * 50},${125 + Math.random() * 40},${80 + Math.random() * 25},${0.12 + Math.random() * 0.2})`;
-    x.fillRect(Math.random() * 512, Math.random() * 512, s, s);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2.4);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 7.9), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 7.9), M.sand);
   f.rotation.x = -Math.PI / 2; f.position.y = 0.13; f.receiveShadow = true; g.add(f);
 }
 function lantern(g, x, z) {
@@ -201,7 +216,7 @@ for (const g of Object.values(areas)) { g.visible = false; scene.add(g); }
   }
   // 后墙 / 屋檐 / 牌匾
   wall(g, 0, -4.1, 11, 1.5);
-  mesh(new THREE.BoxGeometry(11.4, 0.24, 1.2), M.dark, 0, 1.58, -4.15, g);
+  mesh(new THREE.BoxGeometry(11.4, 0.24, 1.2), M.roof, 0, 1.58, -4.15, g);
   for (const x of [-4.2, -1.4, 1.4, 4.2]) {
     mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.55, 7), M.wood, x, 0.78, -3.95, g);
   }
@@ -461,6 +476,8 @@ main().catch(err => {
   const el = document.getElementById('load');
   el.textContent = '加载失败：' + err.message;
 });
+
+
 
 
 
