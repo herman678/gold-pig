@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>镇国神坛 · 独立场景传送</title>
+<style>
+  :root{--gold:#d1a24d;--paper:#eadcbc;--dark:#0c0906}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--dark);color:var(--paper);font-family:system-ui,"Microsoft YaHei",serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #top{position:fixed;left:18px;top:14px;z-index:5;text-shadow:0 2px 8px #000;pointer-events:none}
+  #top .k{font-size:9px;letter-spacing:4px;color:#a88e60}
+  #top h1{margin:3px 0;font-size:22px;color:#e6c579;letter-spacing:2px}
+  #top .area{font-size:11px;color:#c7b28a}
+  #stats{display:flex;gap:14px;margin-top:9px;padding:6px 9px;border:1px solid #594526;background:#0b0805d9;font-size:10px;color:#a99572}
+  #stats b{color:#e6c579}
+  #right{position:fixed;right:14px;top:14px;z-index:5;text-align:right;font-size:10px;line-height:1.8;color:#b5a17c;background:#0b0805cc;border:1px solid #4c3a20;padding:7px 10px}
+  #right b{color:#e0bb70}
+  #tp{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:flex;gap:7px}
+  #tp button{padding:9px 14px;border:1px solid #71592f;border-radius:6px;background:#171007ee;color:#eadcbc;font-size:11px;cursor:pointer;letter-spacing:1px}
+  #tp button.here{background:#493315;color:#ffe2a1;border-color:#c19145}
+  #tip{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:5;font-size:10px;color:#8f7c5b;white-space:nowrap}
+  #fade{position:fixed;inset:0;z-index:20;background:#060503;opacity:0;pointer-events:none;transition:.25s}
+  #fade.on{opacity:1}
+  #load{position:fixed;inset:0;z-index:30;background:#080604;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#d8b66b;font-size:13px}
+  #load.off{display:none}
+  .lbl{position:absolute;transform:translate(-50%,-100%);background:#0b0805dd;border:1px solid #6f562e;color:#dfc17e;padding:3px 8px;font-size:10px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="top">
+  <div class="k">LATE MING · 1644</div>
+  <h1>镇国神坛</h1>
+  <div class="area" id="areaName">主城广场</div>
+  <div id="stats">
+    <span>军饷 <b id="gold">0</b></span>
+    <span>斩首 <b id="kills">0</b></span>
+    <span>第 <b>1</b> 波</span>
+  </div>
+</div>
+<div id="right">
+  <b>独立场景 · 传送制</b><br>
+  练功房 / 主城 / BOSS 房<br>
+  <span id="hint">T 练功房 · H 主城 · B BOSS房</span>
+</div>
+<div id="tip">WASD 移动 · 拖动地图 · 滚轮缩放</div>
+<div id="tp">
+  <button data-area="training">T 练功房</button>
+  <button data-area="city">H 主城</button>
+  <button data-area="boss">B BOSS 房</button>
+</div>
+<div id="fade"></div>
+<div id="load">正在切换场景…</div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<script type="module" src="/areas.js"></script>
+</body>
+</html>
