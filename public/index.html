@@ -55,6 +55,7 @@
   <div id="tpBar">
     <button id="tpRoom">回练功房 T</button>
     <button id="tpHome">回神坛 H</button>
+    <button id="gearBtn">装备</button>
   </div>
   <div id="waveButtons">
     <button id="earlyBtn" class="hidden">提前出怪</button>
@@ -63,6 +64,14 @@
   </div>
   <div id="hint">WASD / 左侧拖动移动 · 靠近目标自动攻击 · 回练功房打金</div>
   <div id="toast"></div>
+</div>
+
+<div id="gear" class="hidden overlay gearpanel">
+  <h2>装备仓库</h2>
+  <p class="muted">4 槽位：武器 / 甲 / 手臂 / 脚 · 最多佩戴 4 件 · 每局开始生效</p>
+  <div id="gearSlots" class="gearslots"></div>
+  <div id="gearList" class="gearlist"></div>
+  <button id="gearClose" class="closebtn">关闭</button>
 </div>
 
 <div id="cards" class="hidden overlay">

@@ -29,6 +29,7 @@ const resultEl = document.getElementById('result');
 const killshopEl = document.getElementById('killshop');
 const booksEl = document.getElementById('books');
 const cardsEl = document.getElementById('cards');
+const gearEl = document.getElementById('gear');
 const nameEl = document.getElementById('name');
 const emailEl = document.getElementById('email');
 const enterEl = document.getElementById('enter');
@@ -98,6 +99,8 @@ document.getElementById('earlyBtn').onclick = () => { if (ws && ws.readyState ==
 document.getElementById('summonBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'summon_savedboss' })); };
 document.getElementById('giveupBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'giveup_savedboss' })); };
 document.getElementById('cardTake').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'card_ack' })); cardsEl.classList.add('hidden'); };
+document.getElementById('gearBtn').onclick = () => { gearEl.classList.remove('hidden'); renderGear(); };
+document.getElementById('gearClose').onclick = () => gearEl.classList.add('hidden');
 document.querySelectorAll('.killtabs button').forEach(btn => {
   btn.onclick = () => {
     if (btn.disabled) return;
@@ -294,6 +297,32 @@ function renderBooks() {
   batch.textContent = canBatch ? '一键学习本页' : '本页已学完';
 }
 
+function renderGear() {
+  if (!state || gearEl.classList.contains('hidden')) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || !me.account) {
+    document.getElementById('gearSlots').innerHTML = '<div class="gearslot"><b>未登录</b><span>用邮箱进入后可保存装备</span></div>';
+    document.getElementById('gearList').innerHTML = '';
+    return;
+  }
+  const acc = me.account;
+  const slots = acc.slots || {};
+  document.getElementById('gearSlots').innerHTML = Object.entries(slots).map(([key, s]) => {
+    const g = s.gear;
+    return `<div class="gearslot"><b>${s.label || key}</b>${g ? `<span style="color:${g.color}">${g.name}<br>${g.qualityName} · 攻+${g.attack} 速+${g.speed} 金+${Math.round(g.gold*100)}%</span>` : '<span>空</span>'}</div>`;
+  }).join('');
+  const equipped = new Set(acc.equipped || []);
+  document.getElementById('gearList').innerHTML = (acc.warehouse || []).map(g => `
+    <div class="gearitem"><span style="color:${g.color}">${g.name} · ${g.qualityName} · ${g.slotName || g.slot}</span>
+    <button data-gear="${g.id}" data-eq="${equipped.has(g.id) ? '1' : '0'}">${equipped.has(g.id) ? '卸下' : '装备'}</button></div>`).join('');
+  document.querySelectorAll('#gearList button[data-gear]').forEach(btn => {
+    btn.onclick = () => {
+      if (!ws || ws.readyState !== 1) return;
+      ws.send(JSON.stringify({ type: btn.dataset.eq === '1' ? 'gear_unequip' : 'gear_equip', id: btn.dataset.gear }));
+    };
+  });
+}
+
 function renderCards(me) {
   if (state.phase !== 'cards' || !me || !me.cardResult) {
     cardsEl.classList.add('hidden');
@@ -374,6 +403,7 @@ function updateUI() {
     document.getElementById('hint').textContent = `你的练功房：${homeNames[me.home] || me.home} · WASD/左侧摇杆走进去 · 靠近金币自动打`;
     updateKillshop();
     renderBooks();
+    renderGear();
   }
   const early = document.getElementById('earlyBtn');
   const waiting = state.phase === 'playing' && state.monsters.length === 0 && (state.prep > 0 || state.waveTimer > 0) && state.wave < state.totalWaves;

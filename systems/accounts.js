@@ -20,9 +20,10 @@ const QUALITIES = [
 ];
 const QUALITY_BY_KEY = Object.fromEntries(QUALITIES.map(q => [q.key, q]));
 const DIFFICULTY_GEAR = {
-  1: { key: 'd1_seal', name: '镇关将军印', slot: 'seal' }
+  1: { key: 'd1_seal', name: '镇关将军印', slot: 'weapon' }
 };
-const MAX_EQUIPPED = 3;
+const MAX_EQUIPPED = 4;
+const SLOTS = { weapon: '武器', armor: '甲', arms: '手臂', feet: '脚' };
 
 function ensureFile() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -63,27 +64,42 @@ function rollQuality(rng = Math.random) {
   for (const q of QUALITIES) { r -= q.weight; if (r < 0) return q; }
   return QUALITIES[0];
 }
-function createGear(difficulty = 1, quality = rollQuality()) {
+function createGear(difficulty = 1, quality = rollQuality(), slot = null) {
   const def = DIFFICULTY_GEAR[difficulty] || DIFFICULTY_GEAR[1];
   const q = typeof quality === 'string' ? QUALITY_BY_KEY[quality] : quality;
-  const id = `${def.key}_${q.key}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  const gearSlot = slot || def.slot || 'weapon';
+  const id = `${def.key}_${q.key}_${gearSlot}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   return {
-    id, difficulty, key: def.key, name: def.name, slot: def.slot,
+    id, difficulty, key: def.key, name: def.name, slot: gearSlot, slotName: SLOTS[gearSlot] || gearSlot,
     quality: q.key, qualityName: q.name, color: q.color,
     attack: q.attack, speed: q.speed, gold: q.gold
   };
 }
 function addGear(account, gear) {
   account.warehouse.push(gear);
-  // 前 3 件自动装备，剩下进仓库
-  if (account.equipped.length < MAX_EQUIPPED) account.equipped.push(gear.id);
+  // 每个槽位空着就自动装备，最多 4 件
+  const hasSlot = (account.equipped || []).some(id => {
+    const g = account.warehouse.find(x => x.id === id);
+    return g && g.slot === gear.slot;
+  });
+  if (!hasSlot && (account.equipped || []).length < MAX_EQUIPPED) {
+    account.equipped = account.equipped || [];
+    account.equipped.push(gear.id);
+  }
   account.clears = (account.clears || 0) + 1;
   saveAccount(account);
   return gear;
 }
 function equip(account, gearId) {
-  if (!account.warehouse.some(g => g.id === gearId)) return false;
-  if (account.equipped.includes(gearId)) return true;
+  const gear = account.warehouse.find(g => g.id === gearId);
+  if (!gear) return false;
+  account.equipped = account.equipped || [];
+  const current = account.equipped.find(id => {
+    const g = account.warehouse.find(x => x.id === id);
+    return g && g.slot === gear.slot;
+  });
+  if (current === gearId) return true;
+  if (current) account.equipped = account.equipped.filter(id => id !== current);
   if (account.equipped.length >= MAX_EQUIPPED) return false;
   account.equipped.push(gearId);
   saveAccount(account);
@@ -107,17 +123,24 @@ function equippedBonuses(account) {
 }
 function publicAccount(account) {
   if (!account) return null;
+  const warehouse = (account.warehouse || []).map(g => ({ ...g }));
+  const slots = {};
+  for (const [key, label] of Object.entries(SLOTS)) {
+    const id = (account.equipped || []).find(x => warehouse.some(g => g.id === x && g.slot === key));
+    slots[key] = { label, gear: id ? warehouse.find(g => g.id === id) : null };
+  }
   return {
     email: account.email,
     clears: account.clears || 0,
     equipped: account.equipped || [],
-    warehouse: (account.warehouse || []).map(g => ({ ...g })),
+    warehouse,
+    slots,
     bonuses: equippedBonuses(account)
   };
 }
 
 module.exports = {
-  QUALITIES, MAX_EQUIPPED, DIFFICULTY_GEAR,
+  QUALITIES, MAX_EQUIPPED, SLOTS, DIFFICULTY_GEAR,
   normalizeEmail, getOrCreate, saveAccount, rollQuality, createGear,
   addGear, equip, unequip, equippedBonuses, publicAccount
 };

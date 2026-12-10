@@ -616,6 +616,17 @@ wss.on('connection', ws => {
         game.phase = 'victory';
         game.lastEvent = '存档装备已入账，可重新开一局';
       }
+    } else if ((msg.type === 'gear_equip' || msg.type === 'gear_unequip') && ['lobby', 'victory', 'defeat', 'cards'].includes(game.phase)) {
+      if (!p.account) send(p, { type: 'toast', text: '请用邮箱登录后再管理装备' });
+      else {
+        const ok = msg.type === 'gear_equip' ? accounts.equip(p.account, String(msg.id || '')) : (accounts.unequip(p.account, String(msg.id || '')), true);
+        if (!ok) send(p, { type: 'toast', text: '装备失败：槽位已满或物品不存在' });
+        else {
+          p.gearBonuses = accounts.equippedBonuses(p.account);
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: '装备已更新，下一局开始生效' });
+        }
+      }
     } else if (msg.type === 'restart') {
       resetToLobby();
     }
