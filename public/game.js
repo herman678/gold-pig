@@ -52,6 +52,16 @@ function toast(text) {
   el.textContent = text; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1400);
 }
+let noticeTimer = 0;
+function showNotice(text, color) {
+  const el = document.getElementById('notice');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '#ffd77a';
+  el.classList.remove('hidden');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+}
 function connect(name, email) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
@@ -67,6 +77,8 @@ function connect(name, email) {
       state = msg;
       updateUI();
     } else if (msg.type === 'toast') toast(msg.text);
+    else if (msg.type === 'notice') showNotice(msg.text, msg.color);
+    else if (msg.type === 'levelup') showNotice(`升级！Lv.${msg.level} ${msg.title} · 攻击 ${msg.attack} · 生命 ${msg.maxHp}`, '#f2c96b');
   };
   ws.onclose = () => toast('连接断开，刷新重试');
 }
@@ -394,6 +406,9 @@ function updateUI() {
     document.getElementById('spd').textContent = me.speed.toFixed(1);
     document.getElementById('gain').textContent = me.gain;
     document.getElementById('kills').textContent = me.killShop ? me.killShop.kills : 0;
+    document.getElementById('level').textContent = me.level || 1;
+    document.getElementById('levelTitle').textContent = me.levelTitle || '哨官';
+    document.getElementById('xp').textContent = (me.xp || 0) + '/' + (me.xpNeed || 0);
     document.querySelectorAll('#tiers button').forEach(b => b.classList.toggle('sel', Number(b.dataset.tier) === me.goldTier));
     const homeNames = { r1: '1 号（左上）', r2: '2 号（右上）', r3: '3 号（左下）', r4: '4 号（右下）' };
     document.getElementById('hint').textContent = `你的练功房：${homeNames[me.home] || me.home} · WASD/左侧摇杆走进去 · 靠近金币自动打`;
@@ -631,6 +646,8 @@ function draw() {
       ctx.strokeStyle=pl.id===myId?'#fff':'#0008'; ctx.lineWidth=3; ctx.stroke();
     }
     ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.fillText(pl.name,p.x,p.y-32);
+    ctx.font='bold 10px system-ui'; ctx.fillStyle='#e8c77d';
+    ctx.fillText(`Lv.${pl.level || 1} ${pl.levelTitle || '哨官'}`, p.x, p.y-46);
     ctx.font='11px system-ui'; ctx.fillStyle='#ffe3a3'; ctx.fillText(Math.floor(pl.gold).toLocaleString()+' 金',p.x,p.y-18);
     ctx.fillStyle='#2a1410'; ctx.fillRect(p.x-20,p.y+12,40,4);
     ctx.fillStyle=pl.alive?'#7ee36b':'#ff5c3d'; ctx.fillRect(p.x-20,p.y+12,40*Math.max(0,pl.hp/pl.maxHp),4);

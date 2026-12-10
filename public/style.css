@@ -102,3 +102,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f4e7c5;
 #bookBatch:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:700px){.bookgrid{grid-template-columns:repeat(2,minmax(130px,1fr));gap:5px}.book{min-height:64px;padding:6px}.book b{font-size:11px}}
 @media (max-width:700px){#hint{display:none}.join h1{font-size:30px}#actions button{min-width:98px;font-size:11px}.stat{min-width:52px}.stat b{font-size:13px}}
+
+#notice{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;padding:9px 18px;border:1px solid #b8862d;background:#0d0a06ee;color:#ffd77a;font-size:13px;border-radius:7px;box-shadow:0 0 20px #000;max-width:80vw;text-align:center;pointer-events:none;transition:opacity .25s}
+#notice.hidden{display:none}
+#notice .q{font-weight:800}
+

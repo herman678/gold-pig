@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 const killshop = require('./systems/killshop');
 const books = require('./systems/books');
 const accounts = require('./systems/accounts');
+const levels = require('./systems/levels');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -136,6 +137,10 @@ function newPlayer(ws, name, email) {
     gain: HEROES.warrior.gain,
     hp: HEROES.warrior.hp,
     maxHp: HEROES.warrior.hp,
+    level: 1,
+    xp: 0,
+    levelAttack: 0,
+    levelHp: 0,
     alive: true,
     respawn: 0,
     ready: false,
@@ -162,6 +167,12 @@ function publicPlayer(p) {
       return s;
     })(),
     attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
+    level: p.level,
+    xp: p.xp,
+    xpNeed: p.level >= levels.MAX_LEVEL ? 0 : levels.xpToNext(p.level),
+    levelTitle: levels.titleFor(p.level),
+    levelAttack: p.levelAttack,
+    levelHp: p.levelHp,
     cardResult: p.cardResult || null,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
     alive: p.alive, ready: p.ready
@@ -234,8 +245,31 @@ function attackTarget(p) {
 function applyGold(p, amount) {
   p.gold += amount; p.totalGold += amount;
 }
+function broadcastNotice(text, color = '#e6b84a') {
+  broadcast({ type: 'notice', text, color });
+}
+function grantXp(p, amount, source = '') {
+  if (!p) return;
+  const r = levels.addXp(p, amount);
+  if (r.levels > 0) {
+    p.levelAttack = levels.attackBonus(p.level);
+    p.levelHp = levels.hpBonus(p.level);
+    p.maxHp = HEROES.warrior.hp + p.levelHp;
+    p.hp = p.maxHp;
+    syncBooksStats(p);
+    send(p, { type: 'levelup', level: p.level, title: levels.titleFor(p.level), attack: p.attack, maxHp: p.maxHp });
+    broadcastNotice(`${p.name} 升至 ${p.level} 级 · ${levels.titleFor(p.level)}`, '#f2c96b');
+  }
+}
+function grantWaveXp(killer, amount, source) {
+  grantXp(killer, amount, source);
+  for (const other of players.values()) {
+    if (other.id === killer.id) continue;
+    if (other.room === 'plaza') grantXp(other, Math.round(amount * 0.5), source);
+  }
+}
 function syncBooksStats(p) {
-  p.attack = HEROES.warrior.attack + p.books.attack + (p.killShop.extras.attack || 0) + (p.gearBonuses.attack || 0);
+  p.attack = HEROES.warrior.attack + p.books.attack + (p.killShop.extras.attack || 0) + (p.gearBonuses.attack || 0) + (p.levelAttack || 0);
   p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed + (p.killShop.extras.speed || 0) + (p.gearBonuses.speed || 0)) * 100) / 100);
 }
 function playerHit(p) {
@@ -252,6 +286,11 @@ function damageMonster(p, m) {
     const baseKills = m.boss ? 10 : 1;
     killshop.addKills(p.killShop, baseKills * (1 + (p.killShop.bonuses.kill || 0)));
     applyGold(p, m.boss ? 300 : 10 + m.level * 2);
+    if (m.boss) {
+      grantWaveXp(p, m.level >= TOTAL_WAVES ? levels.XP_RULES.boss10 : levels.XP_RULES.boss5, '进攻 BOSS');
+    } else {
+      grantWaveXp(p, levels.XP_RULES.wave, '主城清兵');
+    }
     if (m.boss && game.wave >= TOTAL_WAVES) {
       game.phase = 'victory'; game.victory = true; game.lastEvent = '第 10 波 BOSS 被击败，胜利！';
     }
@@ -270,6 +309,9 @@ function damageSavedBoss(p, sb) {
       const gear = accounts.createGear(1, q);
       if (pl.account) accounts.addGear(pl.account, gear);
       pl.cardResult = gear;
+      if (gear.quality === 'purple' || gear.quality === 'orange') {
+        broadcastNotice(`${pl.name} 翻牌获得【${gear.name}】· ${gear.qualityName}品`, gear.color);
+      }
       send(pl, { type: 'card_result', gear, account: accounts.publicAccount(pl.account) });
     }
   }
@@ -303,6 +345,7 @@ function damagePack(p, pk) {
     applyGold(p, reward);
     // 饷银怪也给斩首数：一包 5 只，全部算击杀。
     killshop.addKills(p.killShop, PACK_COUNT * (1 + (p.killShop.bonuses.kill || 0)));
+    grantXp(p, (levels.XP_RULES.pack[pk.tier] || 10) * PACK_COUNT, '练功房');
     pk.clears += 1;
     const cfg = GOLD_TIERS[pk.tier];
     pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
@@ -376,6 +419,7 @@ function startGame() {
     p.cardResult = null; p.cardAck = false;
     if (p.account) p.gearBonuses = accounts.equippedBonuses(p.account);
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
+    p.level = 1; p.xp = 0; p.levelAttack = 0; p.levelHp = 0;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     syncBooksStats(p);
     p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
@@ -596,6 +640,7 @@ wss.on('connection', ws => {
         else {
           syncBooksStats(p);
           send(p, { type: 'toast', text: `${r.jackpot ? '大奖！' : ''}${r.name}：${r.desc}` });
+          if (r.jackpot) broadcastNotice(`${p.name} 在高阶杀敌抽奖中抽中【${r.name}】：${r.desc}`, '#ff9a3d');
         }
       }
     } else if (msg.type === 'teleport' && game.phase === 'playing') {
