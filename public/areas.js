@@ -1,7 +1,8 @@
-﻿import * as THREE from '/vendor/three/three.module.js';
+import * as THREE from '/vendor/three/three.module.js';
 import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from '/vendor/three/addons/utils/SkeletonUtils.js';
+import { TRAINING_ROOMS, BOSS_ROOMS } from '/scene-config.js';
 
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -185,7 +186,40 @@ const load = p => loader.loadAsync(p);
 let hero = null, heroModel = null, mixer = null, actions = {};
 let boss = null, bossMixer = null;
 let area = 'city';
+let bossRoom = 1;
+let trainingRoom = 1;
 const held = new Set();
+
+function updateBossInfo() {
+  const cfg = BOSS_ROOMS[bossRoom - 1];
+  const el = document.getElementById('right');
+  if (!el || !cfg) return;
+  el.innerHTML = `<b>${cfg.title} · ${cfg.name}</b><br>血量 ${cfg.hp.toLocaleString()} · 攻击 ${cfg.damage}<br>掉落：${cfg.loot.join(' / ')}`;
+}
+function renderRoomMenu() {
+  const tl = document.getElementById('trainingList');
+  tl.innerHTML = TRAINING_ROOMS.map(r =>
+    `<button data-training="${r.id}"><b>${r.name}</b>${r.owner} · 独立实例</button>`
+  ).join('');
+  const bl = document.getElementById('bossList');
+  bl.innerHTML = BOSS_ROOMS.map(r =>
+    `<button data-boss="${r.id}"><b>${r.title} · ${r.name}</b>HP ${r.hp.toLocaleString()} · 空闲</button>`
+  ).join('');
+  tl.querySelectorAll('[data-training]').forEach(b => b.onclick = () => {
+    trainingRoom = Number(b.dataset.training);
+    document.getElementById('roomMenu').classList.add('hidden');
+    setArea('training');
+  });
+  bl.querySelectorAll('[data-boss]').forEach(b => b.onclick = () => {
+    bossRoom = Number(b.dataset.boss);
+    document.getElementById('roomMenu').classList.add('hidden');
+    setArea('boss');
+  });
+}
+function openRoomMenu() {
+  renderRoomMenu();
+  document.getElementById('roomMenu').classList.remove('hidden');
+}
 
 function setArea(name) {
   if (!areas[name]) return;
@@ -194,7 +228,12 @@ function setArea(name) {
   setTimeout(() => {
     for (const [k, g] of Object.entries(areas)) g.visible = k === name;
     area = name;
-    document.getElementById('areaName').textContent = { training: '练功房', city: '主城广场', boss: 'BOSS 房' }[name];
+    document.getElementById('areaName').textContent = name === 'training'
+      ? `${TRAINING_ROOMS[trainingRoom - 1].name} · ${TRAINING_ROOMS[trainingRoom - 1].owner}`
+      : name === 'boss'
+        ? `${BOSS_ROOMS[bossRoom - 1].title} · ${BOSS_ROOMS[bossRoom - 1].name}`
+        : '主城广场';
+    if (name === 'boss') updateBossInfo();
     document.querySelectorAll('#tp button').forEach(b => b.classList.toggle('here', b.dataset.area === name));
     if (hero) {
       areas[name].add(hero);
@@ -278,7 +317,6 @@ async function main() {
   bossMixer = new THREE.AnimationMixer(bm);
   if (qingGltf.animations[0]) bossMixer.clipAction(qingGltf.animations[0]).play();
   areas.boss.add(boss);
-  areas.boss.add(label('关外铁骑都统', 0, 3.9, -3.7, '#ff9a7a', 2.8));
 
   setArea(new URLSearchParams(location.search).get('area') || 'city');
   document.getElementById('load').classList.add('off');
@@ -288,11 +326,15 @@ addEventListener('keydown', e => {
   if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) { e.preventDefault(); held.add(e.code); }
   if (e.code === 'KeyT') setArea('training');
   if (e.code === 'KeyH') setArea('city');
-  if (e.code === 'KeyB') setArea('boss');
+  if (e.code === 'KeyB') openRoomMenu();
 });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('blur', () => held.clear());
-document.querySelectorAll('#tp button').forEach(b => b.onclick = () => setArea(b.dataset.area));
+document.querySelectorAll('#tp button').forEach(b => b.onclick = () => {
+  if (b.dataset.area === 'boss' || b.dataset.area === 'training') openRoomMenu();
+  else setArea(b.dataset.area);
+});
+document.getElementById('roomClose').onclick = () => document.getElementById('roomMenu').classList.add('hidden');
 
 let dragging = false, lx = 0, ly = 0;
 renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
