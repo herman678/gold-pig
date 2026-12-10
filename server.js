@@ -32,9 +32,9 @@ const rooms = [
 // 2 级：约 5 刀清，整包 250 金
 // 3 级：约 7 刀清，整包 600 金
 const GOLD_TIERS = {
-  1: { hp: 4, reward: 100, name: '1 级金币' },
-  2: { hp: 25, reward: 250, name: '2 级金币' },
-  3: { hp: 35, reward: 600, name: '3 级金币' }
+  1: { hp: 80, reward: 100, name: '1 级饷银包' },
+  2: { hp: 650, reward: 250, name: '2 级饷银包' },
+  3: { hp: 4200, reward: 600, name: '3 级饷银包' }
 };
 const PACK_COUNT = 5;
 
@@ -73,7 +73,7 @@ const players = new Map();
 let nextId = 1;
 
 const HEROES = {
-  warrior: { name: '战士', attack: 5, speed: 1.0, gain: 2, hp: 180, color: '#f2b84b' }
+  warrior: { name: '明军将领', attack: 20, speed: 1.0, gain: 2, hp: 500, color: '#f2b84b' }
 };
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }

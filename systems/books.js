@@ -40,92 +40,92 @@ const BASE_SPEED = 1;
 const PAGE_DEFS = [
   {
     page: 1,
-    name: '启蒙卷',
-    note: '开局卷：第一本 50 金，几分钟内就能连买几本',
+    name: '入门·戚家刀法初解',
+    note: '开局卷：先读攻击，再补攻速，几刀清 1 级饷银包',
     books: [
-      { name: '启蒙·剑术', stat: 'attack', value: 1, cost: 50 },
-      { name: '启蒙·步法', stat: 'speed', value: 0.05, cost: 80 },
-      { name: '启蒙·挥砍', stat: 'attack', value: 1, cost: 110 },
-      { name: '启蒙·疾行', stat: 'speed', value: 0.05, cost: 160 },
-      { name: '启蒙·破防', stat: 'attack', value: 1, cost: 220 },
-      { name: '启蒙·轻身', stat: 'speed', value: 0.06, cost: 320 },
-      { name: '启蒙·重斩', stat: 'attack', value: 2, cost: 450 },
-      { name: '启蒙·残影', stat: 'speed', value: 0.06, cost: 640 }
+      { name: '戚家刀法·起手', stat: 'attack', value: 3, cost: 35 },
+      { name: '戚家刀法·架招', stat: 'attack', value: 4, cost: 45 },
+      { name: '戚家刀法·劈砍', stat: 'attack', value: 5, cost: 55 },
+      { name: '戚家刀法·连斩', stat: 'attack', value: 6, cost: 65 },
+      { name: '戚家刀法·疾步', stat: 'speed', value: 0.03, cost: 75 },
+      { name: '戚家刀法·闪身', stat: 'speed', value: 0.04, cost: 85 },
+      { name: '戚家刀法·追风', stat: 'speed', value: 0.05, cost: 95 },
+      { name: '戚家刀法·残影', stat: 'speed', value: 0.06, cost: 110 }
     ]
   },
   {
     page: 2,
-    name: '兵法卷',
-    note: '第一个小台阶：攻击开始能一刀清 2 级金币包',
+    name: '刷钱·营啸筹饷策',
+    note: '开始能稳定刷 2 级饷银包，攻击破 120',
     books: [
-      { name: '兵法·阵型', stat: 'attack', value: 2, cost: 200 },
-      { name: '兵法·急行', stat: 'speed', value: 0.07, cost: 280 },
-      { name: '兵法·连击', stat: 'attack', value: 3, cost: 400 },
-      { name: '兵法·追风', stat: 'speed', value: 0.08, cost: 560 },
-      { name: '兵法·蓄力', stat: 'attack', value: 3, cost: 800 },
-      { name: '兵法·闪避', stat: 'speed', value: 0.08, cost: 1120 },
-      { name: '兵法·撕裂', stat: 'attack', value: 4, cost: 1600 },
-      { name: '兵法·风卷', stat: 'speed', value: 0.09, cost: 2250 }
+      { name: '营啸筹饷·算盘', stat: 'attack', value: 8, cost: 140 },
+      { name: '营啸筹饷·军账', stat: 'attack', value: 10, cost: 165 },
+      { name: '营啸筹饷·征粮', stat: 'attack', value: 12, cost: 190 },
+      { name: '营啸筹饷·盐引', stat: 'attack', value: 14, cost: 220 },
+      { name: '营啸筹饷·急令', stat: 'speed', value: 0.05, cost: 250 },
+      { name: '营啸筹饷·轻装', stat: 'speed', value: 0.06, cost: 280 },
+      { name: '营啸筹饷·传令', stat: 'speed', value: 0.08, cost: 310 },
+      { name: '营啸筹饷·疾行', stat: 'speed', value: 0.1, cost: 350 }
     ]
   },
   {
     page: 3,
-    name: '战意卷',
-    note: '中期卷：攻击逼近 35，3 级金币包开始 1 刀',
+    name: '清怪·三眼铳连击谱',
+    note: '清怪提速，攻击逼近 200',
     books: [
-      { name: '战意·压制', stat: 'attack', value: 5, cost: 550 },
-      { name: '战意·迅捷', stat: 'speed', value: 0.1, cost: 780 },
-      { name: '战意·碎甲', stat: 'attack', value: 6, cost: 1100 },
-      { name: '战意·游龙', stat: 'speed', value: 0.11, cost: 1550 },
-      { name: '战意·强攻', stat: 'attack', value: 8, cost: 2200 },
-      { name: '战意·疾风', stat: 'speed', value: 0.12, cost: 3100 },
-      { name: '战意·血怒', stat: 'attack', value: 9, cost: 4400 },
-      { name: '战意·风卷残云', stat: 'speed', value: 0.13, cost: 6300 }
+      { name: '三眼铳·装填', stat: 'attack', value: 18, cost: 420 },
+      { name: '三眼铳·齐射', stat: 'attack', value: 22, cost: 480 },
+      { name: '三眼铳·连发', stat: 'attack', value: 26, cost: 540 },
+      { name: '三眼铳·破阵', stat: 'attack', value: 30, cost: 620 },
+      { name: '三眼铳·快步', stat: 'speed', value: 0.07, cost: 700 },
+      { name: '三眼铳·转身', stat: 'speed', value: 0.09, cost: 780 },
+      { name: '三眼铳·追击', stat: 'speed', value: 0.11, cost: 880 },
+      { name: '三眼铳·疾风', stat: 'speed', value: 0.13, cost: 1000 }
     ]
   },
   {
     page: 4,
-    name: '杀伐卷',
-    note: '后期卷：3 级金币包稳定 1 刀，攻速开始接近 2.0',
+    name: '中期·关宁铁骑破阵录',
+    note: '中期卷：3 级饷银包开始稳定，攻速接近 2.0',
     books: [
-      { name: '杀伐·斩铁', stat: 'attack', value: 11, cost: 1500 },
-      { name: '杀伐·电光', stat: 'speed', value: 0.14, cost: 2100 },
-      { name: '杀伐·断岳', stat: 'attack', value: 14, cost: 3000 },
-      { name: '杀伐·雷步', stat: 'speed', value: 0.15, cost: 4200 },
-      { name: '杀伐·血怒', stat: 'attack', value: 18, cost: 6000 },
-      { name: '杀伐·影袭', stat: 'speed', value: 0.16, cost: 8500 },
-      { name: '杀伐·湮灭', stat: 'attack', value: 22, cost: 12000 },
-      { name: '杀伐·疾雷', stat: 'speed', value: 0.17, cost: 17000 }
+      { name: '关宁铁骑·列阵', stat: 'attack', value: 36, cost: 1150 },
+      { name: '关宁铁骑·冲阵', stat: 'attack', value: 42, cost: 1300 },
+      { name: '关宁铁骑·破甲', stat: 'attack', value: 48, cost: 1480 },
+      { name: '关宁铁骑·踏营', stat: 'attack', value: 56, cost: 1680 },
+      { name: '关宁铁骑·疾驰', stat: 'speed', value: 0.09, cost: 1900 },
+      { name: '关宁铁骑·回马', stat: 'speed', value: 0.11, cost: 2150 },
+      { name: '关宁铁骑·追亡', stat: 'speed', value: 0.14, cost: 2450 },
+      { name: '关宁铁骑·破阵', stat: 'speed', value: 0.16, cost: 2800 }
     ]
   },
   {
     page: 5,
-    name: '屠龙卷',
-    note: '大后期卷：单本上万，开始吃满一局的金币',
+    name: '守家·京师城防御敌经',
+    note: '守家卷：攻击破 600，开始吃满一局军饷',
     books: [
-      { name: '屠龙·裂空', stat: 'attack', value: 22, cost: 3800 },
-      { name: '屠龙·踏云', stat: 'speed', value: 0.18, cost: 5400 },
-      { name: '屠龙·天崩', stat: 'attack', value: 28, cost: 7600 },
-      { name: '屠龙·流星', stat: 'speed', value: 0.2, cost: 10800 },
-      { name: '屠龙·灭界', stat: 'attack', value: 32, cost: 15400 },
-      { name: '屠龙·瞬身', stat: 'speed', value: 0.22, cost: 21800 },
-      { name: '屠龙·斩神', stat: 'attack', value: 38, cost: 31000 },
-      { name: '屠龙·流光', stat: 'speed', value: 0.24, cost: 44000 }
+      { name: '京师城防·垛口', stat: 'attack', value: 65, cost: 3100 },
+      { name: '京师城防·箭楼', stat: 'attack', value: 75, cost: 3450 },
+      { name: '京师城防·瓮城', stat: 'attack', value: 85, cost: 3850 },
+      { name: '京师城防·炮台', stat: 'attack', value: 95, cost: 4300 },
+      { name: '京师城防·巡城', stat: 'speed', value: 0.12, cost: 4800 },
+      { name: '京师城防·换防', stat: 'speed', value: 0.15, cost: 5400 },
+      { name: '京师城防·急援', stat: 'speed', value: 0.18, cost: 6100 },
+      { name: '京师城防·死守', stat: 'speed', value: 0.2, cost: 7000 }
     ]
   },
   {
     page: 6,
-    name: '天书卷',
-    note: '终章卷：单本 9k–106k，纯后期金币回收，读完攻速 4.64',
+    name: '后期·镇国武穆遗篇',
+    note: '终章卷：单本上万，读完攻速 3.82，给抽奖留空间',
     books: [
-      { name: '天书·斩世', stat: 'attack', value: 38, cost: 9200 },
-      { name: '天书·无影', stat: 'speed', value: 0.26, cost: 13000 },
-      { name: '天书·焚天', stat: 'attack', value: 44, cost: 18500 },
-      { name: '天书·时空', stat: 'speed', value: 0.28, cost: 26200 },
-      { name: '天书·灭界', stat: 'attack', value: 50, cost: 37200 },
-      { name: '天书·极速', stat: 'speed', value: 0.3, cost: 52800 },
-      { name: '天书·终焉', stat: 'attack', value: 58, cost: 75000 },
-      { name: '天书·刹那', stat: 'speed', value: 0.34, cost: 106000 }
+      { name: '镇国武穆·兵法', stat: 'attack', value: 110, cost: 4200 },
+      { name: '镇国武穆·军阵', stat: 'attack', value: 130, cost: 5000 },
+      { name: '镇国武穆·破军', stat: 'attack', value: 150, cost: 5900 },
+      { name: '镇国武穆·镇国', stat: 'attack', value: 180, cost: 6900 },
+      { name: '镇国武穆·疾行', stat: 'speed', value: 0.15, cost: 7800 },
+      { name: '镇国武穆·追风', stat: 'speed', value: 0.18, cost: 8800 },
+      { name: '镇国武穆·神速', stat: 'speed', value: 0.22, cost: 9800 },
+      { name: '镇国武穆·无双', stat: 'speed', value: 0.25, cost: 11000 }
     ]
   }
 ];
