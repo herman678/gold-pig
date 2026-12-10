@@ -369,8 +369,31 @@ function draw() {
 
   for (const r of state.rooms) {
     const p = worldToScreen(r.x, r.y);
+    // 院落石地
     ctx.fillStyle = '#241b11'; ctx.fillRect(p.x,p.y,r.w,r.h);
-    ctx.strokeStyle = '#6a5228'; ctx.lineWidth = 3; ctx.strokeRect(p.x,p.y,r.w,r.h);
+    ctx.strokeStyle = '#332617'; ctx.lineWidth = 1;
+    for (let x = 24; x < r.w; x += 48) {
+      ctx.beginPath(); ctx.moveTo(p.x + x, p.y + 10); ctx.lineTo(p.x + x, p.y + r.h - 10); ctx.stroke();
+    }
+    for (let y = 24; y < r.h; y += 36) {
+      ctx.beginPath(); ctx.moveTo(p.x + 10, p.y + y); ctx.lineTo(p.x + r.w - 10, p.y + y); ctx.stroke();
+    }
+    // 木栅栏
+    ctx.strokeStyle = '#5a4024'; ctx.lineWidth = 5;
+    ctx.strokeRect(p.x + 8, p.y + 8, r.w - 16, r.h - 16);
+    ctx.fillStyle = '#8a6435';
+    for (let x = 18; x < r.w - 18; x += 34) {
+      ctx.fillRect(p.x + x, p.y + 5, 7, 20);
+      ctx.fillRect(p.x + x, p.y + r.h - 25, 7, 20);
+    }
+    // 灯笼
+    for (const lx of [p.x + 34, p.x + r.w - 48]) {
+      for (const ly of [p.y + 42, p.y + r.h - 50]) {
+        ctx.beginPath(); ctx.arc(lx, ly, 9, 0, Math.PI*2);
+        ctx.fillStyle = '#7a2a1e'; ctx.fill();
+        ctx.strokeStyle = '#d99a4e'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
     // 房旗
     ctx.strokeStyle = '#4b3320'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(p.x + r.w - 24, p.y + 12); ctx.lineTo(p.x + r.w - 24, p.y + 62); ctx.stroke();
@@ -392,10 +415,10 @@ function draw() {
 
   // 镇国门（城楼）
   if (IMG.gate.complete && IMG.gate.naturalWidth) {
-    const gx = worldToScreen(800, 392);
-    ctx.drawImage(IMG.gate, gx.x - 88, gx.y - 128, 176, 176);
-    ctx.fillStyle = '#ffd77a'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('镇 国 门', gx.x, gx.y + 44);
+    const gx = worldToScreen(800, 360);
+    ctx.drawImage(IMG.gate, gx.x - 100, gx.y - 150, 200, 200);
+    ctx.fillStyle = '#ffd77a'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('镇 国 门', gx.x, gx.y + 60);
     ctx.textAlign = 'left';
   }
 
@@ -489,9 +512,12 @@ function draw() {
   for (const pl of state.players) {
     const p = worldToScreen(pl.x,pl.y);
     ctx.globalAlpha = pl.alive ? 1 : 0.35;
+    const bob = Math.sin(Date.now() / 320 + pl.id) * 2;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 18, 6, 0, 0, Math.PI*2);
+    ctx.fillStyle = '#0008'; ctx.fill();
     const skin = IMG['commander' + ((pl.id - 1) % 4)] || IMG.commander;
     if (skin.complete && skin.naturalWidth) {
-      ctx.drawImage(skin, p.x - 32, p.y - 54, 64, 64);
+      ctx.drawImage(skin, p.x - 32, p.y - 54 + bob, 64, 64);
     } else {
       ctx.beginPath(); ctx.arc(p.x,p.y,16,0,Math.PI*2); ctx.fillStyle=pl.color; ctx.fill();
       ctx.strokeStyle=pl.id===myId?'#fff':'#0008'; ctx.lineWidth=3; ctx.stroke();
