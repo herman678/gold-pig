@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /**
  * 邮箱账号 + 局外存档装备（JSON 持久化，原型够用）。
@@ -20,7 +20,7 @@ const QUALITIES = [
 ];
 const QUALITY_BY_KEY = Object.fromEntries(QUALITIES.map(q => [q.key, q]));
 const DIFFICULTY_GEAR = {
-  1: { key: 'd1_seal', name: '镇关将军印', slot: 'weapon' }
+  1: { key: 'd1_seal', name: '镇国总兵虎符', slot: 'weapon' }
 };
 const MAX_EQUIPPED = 4;
 const SLOTS = { weapon: '武器', armor: '甲', arms: '手臂', feet: '脚' };
@@ -144,3 +144,4 @@ module.exports = {
   normalizeEmail, getOrCreate, saveAccount, rollQuality, createGear,
   addGear, equip, unequip, equippedBonuses, publicAccount
 };
+

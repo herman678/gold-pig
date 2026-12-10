@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const assert = require('assert');
 const acc = require('../systems/accounts');
@@ -13,7 +13,7 @@ const account = acc.getOrCreate(email);
 assert.strictEqual(account.email, email);
 
 const orange = acc.createGear(1, 'orange');
-assert.strictEqual(orange.name, '镇关将军印');
+assert.strictEqual(orange.name, '镇国总兵虎符');
 assert.strictEqual(orange.slot, 'weapon');
 assert.strictEqual(orange.quality, 'orange');
 assert.ok(orange.attack > 0 && orange.gold > 0);
@@ -45,3 +45,4 @@ console.log('ACCOUNTS_TESTS_OK', {
   warehouse: account.warehouse.length,
   bonuses: acc.equippedBonuses(account)
 });
+
