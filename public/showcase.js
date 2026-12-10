@@ -1,4 +1,4 @@
-﻿import * as THREE from '/vendor/three/three.module.js';
+import * as THREE from '/vendor/three/three.module.js';
 import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from '/vendor/three/addons/utils/SkeletonUtils.js';
@@ -19,7 +19,7 @@ scene.fog = new THREE.Fog(0x9db8c9, 26, 62);
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 let zoom = 1;
-const target = new THREE.Vector3(0, 1.8, -1.8);
+const target = new THREE.Vector3(0, 1.8, -1.0);
 let theta = 1.24, phi = 0.95, radius = 28;
 
 function updateCamera() {
@@ -30,7 +30,7 @@ function updateCamera() {
   );
   camera.lookAt(target);
   const aspect = innerWidth / innerHeight;
-  const v = 17.0 / zoom;
+  const v = 21.0 / zoom;
   camera.left = -v * aspect / 2;
   camera.right = v * aspect / 2;
   camera.top = v / 2;
@@ -270,17 +270,25 @@ function trainingRoom(def) {
   for (const s of [-1, 1]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.55, 0.18), wallMat);
     side.position.set(0, 0.45, s * 2.3); side.castShadow = true; g.add(side);
-    const side2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 4.7), wallMat);
-    side2.position.set(s * 3.4, 0.45, 0); side2.castShadow = true; g.add(side2);
   }
+  // 外侧墙完整，内侧朝广场留门
+  const inward = def.x < 0 ? 1 : -1;
+  const outer = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 4.7), wallMat);
+  outer.position.set(-inward * 3.4, 0.45, 0); outer.castShadow = true; g.add(outer);
+  for (const s of [-1, 1]) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 1.45), wallMat);
+    part.position.set(inward * 3.4, 0.45, s * 1.55); part.castShadow = true; g.add(part);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 1.85), wallMat);
+  lintel.position.set(inward * 3.4, 1.05, 0); lintel.castShadow = true; g.add(lintel);
   // 饷银堆
-  for (let i = 0; i < 14; i++) {
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.035, 12), goldMat);
-    coin.position.set((Math.random() - 0.5) * 0.9, 0.24 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
-    coin.rotation.z = Math.random() * 0.4; coin.castShadow = true; g.add(coin);
+  for (let i = 0; i < 24; i++) {
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12), goldMat);
+    coin.position.set((Math.random() - 0.5) * 1.25, 0.24 + Math.random() * 0.55, (Math.random() - 0.5) * 0.9);
+    coin.rotation.z = Math.random() * 0.5; coin.castShadow = true; g.add(coin);
   }
-  // 书童 / 赌狗
-  npc(-2.2, 1.3, 0x496b7a); npc(2.2, 1.3, 0x5a3d72);
+  // 书童 / 赌狗（放在各自房间内）
+  npc(def.x - 2.2, def.z + 1.2, 0x496b7a); npc(def.x + 2.2, def.z + 1.2, 0x5a3d72);
   // 兵器架 / 木人
   const dummy = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 7), new THREE.MeshStandardMaterial({ color: 0x5a3b20 }));
@@ -364,9 +372,8 @@ function unit(gltf, height, x, z, rotY, clipName = null) {
 
 async function main() {
   const list = [
-    ['gate', '/assets/models/ai3d/ming-city-gate-v1.glb'],
-    ['hero', '/assets/models/ai3d/ming-general-v2-anim.glb'],
-    ['qing', '/assets/models/ai3d/qing-soldier-v1.glb']
+    ['gate', '/assets/models/ming/gate.glb'],
+    ['hero', '/assets/models/ai3d/ming-general-v2-anim.glb']
   ];
   let done = 0;
   await Promise.all(list.map(async ([key, url]) => {
@@ -381,17 +388,22 @@ async function main() {
   }));
 
   if (assets.gate) placeStatic(assets.gate, 0, -9.2, 4.7);
+  // 外圈城墙（东 / 西）
+  for (const z of [-6, -1.5, 3, 7.5]) {
+    const wl = wallSegment(-16, z); wl.rotation.y = Math.PI / 2;
+    const wr = wallSegment(16, z); wr.rotation.y = Math.PI / 2;
+  }
+  // 门内外道路
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x8d7d63, roughness: 1 });
+  for (const [x, z, w, d] of [[0, -12.8, 4.2, 6], [0, -1.8, 4.2, 13], [-7, 0.2, 9, 2.4], [7, 0.2, 9, 2.4]]) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat);
+    road.rotation.x = -Math.PI / 2; road.position.set(x, 0.02, z); road.receiveShadow = true; scene.add(road);
+  }
+  // 城门外出生区（准备阶段为空）
+  // 第 1 波开始后才在这里生成八旗兵。
   const units = [];
   if (assets.hero) units.push(unit(assets.hero, 2.65, 0, 1.6, Math.PI, 'idle'));
-  if (assets.qing) {
-    units.push(unit(assets.qing, 1.9, -2.6, -1.0, 0, null));
-    units.push(unit(assets.qing, 1.9, 2.6, -1.0, 0, null));
-    units.push(unit(assets.qing, 1.9, 0, -4.2, 0, null));
-    // 背景压阵的八旗兵
-    [[-6.2, -6.2], [-3.1, -6.6], [3.1, -6.6], [6.2, -6.2]].forEach(([x, z]) => {
-      units.push(unit(assets.qing, 1.6, x, z, 0, null));
-    });
-  }
+  // 准备阶段不生成八旗兵
   return units;
 }
 
@@ -416,8 +428,9 @@ renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lx =
 addEventListener('pointerup', () => { dragging = false; });
 addEventListener('pointermove', e => {
   if (!dragging) return;
-  theta -= (e.clientX - lx) * 0.006;
-  phi = Math.max(0.6, Math.min(1.25, phi - (e.clientY - ly) * 0.005));
+  const dx = e.clientX - lx, dy = e.clientY - ly;
+  target.x = Math.max(-8, Math.min(8, target.x - dx * 0.025));
+  target.z = Math.max(-6, Math.min(8, target.z - dy * 0.035));
   lx = e.clientX; ly = e.clientY; updateCamera();
 });
 addEventListener('wheel', e => {
@@ -465,6 +478,8 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+
+
 
 
 
