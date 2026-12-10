@@ -65,6 +65,8 @@ document.getElementById('bookBatch').onclick = () => {
 };
 document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll' })); };
 document.getElementById('roll5Btn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll5' })); };
+document.getElementById('tpRoom').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'room' })); };
+document.getElementById('tpHome').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'home' })); };
 document.querySelectorAll('.killtabs button').forEach(btn => {
   btn.onclick = () => {
     if (btn.disabled) return;
@@ -75,6 +77,10 @@ document.querySelectorAll('.killtabs button').forEach(btn => {
 
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
+  if (state && state.phase === 'playing' && ws && ws.readyState === 1 && !e.repeat) {
+    if (e.key.toLowerCase() === 't') ws.send(JSON.stringify({ type: 'teleport', target: 'room' }));
+    if (e.key.toLowerCase() === 'h') ws.send(JSON.stringify({ type: 'teleport', target: 'home' }));
+  }
   if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())) e.preventDefault();
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });

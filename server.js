@@ -489,6 +489,18 @@ wss.on('connection', ws => {
           send(p, { type: 'toast', text: `兑换 ${r.name}，消耗 ${r.cost} 斩首数，剩余库存 ${r.stockLeft}` });
         }
       }
+    } else if (msg.type === 'teleport' && game.phase === 'playing') {
+      if (!p.alive) send(p, { type: 'toast', text: '复活后才能传送' });
+      else {
+        const home = rooms.find(r => r.id === p.home);
+        if (msg.target === 'home') {
+          p.x = 800; p.y = 610;
+          send(p, { type: 'toast', text: '已回镇国神坛' });
+        } else if (msg.target === 'room' && home) {
+          p.x = home.x + 195; p.y = home.y + 175;
+          send(p, { type: 'toast', text: `已回${home.name}` });
+        }
+      }
     } else if (msg.type === 'restart') {
       resetToLobby();
     }
