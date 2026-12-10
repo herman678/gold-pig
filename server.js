@@ -347,7 +347,7 @@ function tickExamBoss(p, dt) {
   b.cd = 1.4;
   p.hp -= b.damage;
   if (p.hp <= 0) {
-    p.hp = 0; p.alive = false; p.respawn = RESPAWN_TIME;
+    p.hp = 0; p.alive = false; p.respawn = RESPAWN_TIME; p.examDeath = true;
     failExam(p, '挑战失败');
   }
 }
@@ -503,7 +503,7 @@ function startGame() {
     if (p.account) p.gearBonuses = accounts.equippedBonuses(p.account);
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
     p.level = 1; p.xp = 0; p.rank = 0; p.rankAttack = 0; p.rankHp = 0;
-    p.levelAttack = 0; p.levelHp = 0; p.examActive = false; p.examBoss = null;
+    p.levelAttack = 0; p.levelHp = 0; p.examActive = false; p.examBoss = null; p.examDeath = false;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     syncBooksStats(p);
     p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
@@ -556,7 +556,14 @@ function tick(dt) {
       if (p.examActive) failExam(p, '你已阵亡');
       p.respawn -= dt;
       if (p.respawn <= 0) {
-        p.alive = true; p.hp = p.maxHp; p.x = 800; p.y = 610;
+        p.alive = true; p.hp = p.maxHp;
+        if (p.examDeath) {
+          const home = rooms.find(r => r.id === p.home);
+          if (home) { p.x = home.x + 195; p.y = home.y + 175; }
+          p.examDeath = false;
+        } else {
+          p.x = 800; p.y = 610;
+        }
       }
       continue;
     }
