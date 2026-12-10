@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const killshop = require('./systems/killshop');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -96,6 +97,7 @@ function newPlayer(ws, name) {
     goldLevel: 1,
     goldTier: 1,
     pigs: 0,
+    killShop: killshop.createState(),
     attack: HEROES.warrior.attack,
     speed: HEROES.warrior.speed,
     gain: HEROES.warrior.gain,
@@ -118,6 +120,7 @@ function publicPlayer(p) {
     id: p.id, name: p.name, color: p.color, hero: p.hero, heroName: p.heroName,
     x: Math.round(p.x), y: Math.round(p.y), home: p.home, room: p.room,
     gold: Math.floor(p.gold), goldLevel: p.goldLevel, goldTier: p.goldTier, pigs: p.pigs,
+    killShop: killshop.snapshot(p.killShop),
     attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
     alive: p.alive, ready: p.ready
@@ -131,6 +134,7 @@ function state() {
     waveTimer: Math.ceil(game.waveTimer), wave: game.wave, totalWaves: TOTAL_WAVES,
     waveCleared: game.waveCleared,
     statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)) },
+    killNpc: { x: 940, y: 500, name: '赌狗' },
     monsters: game.monsters.map(monsterOut),
     rooms, packs: Object.values(packs).map(pk => ({
       ...pk,
@@ -177,6 +181,7 @@ function damageMonster(p, m) {
   if (m.hp <= 0) {
     const i = game.monsters.indexOf(m);
     if (i >= 0) game.monsters.splice(i, 1);
+    killshop.addKills(p.killShop, m.boss ? 10 : 1);
     applyGold(p, m.boss ? 300 : 10 + m.level * 2);
     if (m.boss && game.wave >= TOTAL_WAVES) {
       game.phase = 'victory'; game.victory = true; game.lastEvent = '第 10 波 BOSS 被击败，胜利！';
@@ -187,11 +192,12 @@ function damagePack(p, pk) {
   // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
   for (const m of pk.monsters) if (m.hp > 0) m.hp -= p.attack;
   if (pk.monsters.every(m => m.hp <= 0)) {
-    applyGold(p, pk.reward);
+    const reward = Math.round(pk.reward * (1 + p.killShop.bonus));
+    applyGold(p, reward);
     pk.clears += 1;
     const cfg = GOLD_TIERS[pk.tier];
     pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
-    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${pk.reward} 金币`;
+    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${reward} 金币`;
   }
 }
 function spawnMonster(boss = false, wave = game.wave) {
@@ -228,6 +234,7 @@ function startGame() {
   game.statue.hp = STATUE_MAX; game.lastEvent = '开局：先去练功房打金币，4 分钟后第一波';
   for (const p of players.values()) {
     p.ready = false; p.gold = 0; p.totalGold = 0; p.goldLevel = 1; p.goldTier = 1; p.pigs = 0;
+    p.killShop = killshop.createState();
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
@@ -384,6 +391,17 @@ wss.on('connection', ws => {
         p.goldTier = tier;
         const r = roomAt(p.x, p.y);
         if (r) packs[r.id] = makePack(r.id, tier);
+      }
+    } else if (msg.type === 'killshop_roll' && game.phase === 'playing') {
+      const near = Math.hypot(p.x - 940, p.y - 500) < 120;
+      if (!near) send(p, { type: 'toast', text: '走到中央广场雕像旁找赌狗' });
+      else {
+        const r = killshop.roll(p.killShop);
+        if (!r.ok) send(p, { type: 'toast', text: r.error });
+        else send(p, {
+          type: 'toast',
+          text: `${r.rarity} ${r.name}：打金效率 +${Math.round(r.bonus * 100)}%（当前 +${Math.round(r.after * 100)}%）`
+        });
       }
     } else if (msg.type === 'restart') {
       resetToLobby();

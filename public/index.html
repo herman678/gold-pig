@@ -36,6 +36,7 @@
     <div class="stat"><b id="atk">3</b><span>攻击</span></div>
     <div class="stat"><b id="spd">1.0</b><span>攻速</span></div>
     <div class="stat"><b id="gain">2</b><span>打金</span></div>
+    <div class="stat"><b id="kills">0</b><span>杀敌数</span></div>
   </div>
   <div id="topStatus">
     <div id="waveText">准备阶段</div>
@@ -61,6 +62,15 @@
   <h2 id="resultTitle">胜利</h2>
   <p id="resultText"></p>
   <button id="againBtn" class="big">重新开一局</button>
+</div>
+
+<div id="killshop" class="hidden overlay">
+  <h2>赌狗</h2>
+  <p class="muted">10 杀敌数抽一次 · 只出打金效率 · 连续 10 次没 A 则保底 A</p>
+  <div id="killStats" class="killstats"></div>
+  <button id="rollBtn" class="big">抽一次</button>
+  <div id="killOdds" class="odds"></div>
+  <button id="closeKill" class="closebtn">关闭</button>
 </div>
 
 <script src="/game.js"></script>

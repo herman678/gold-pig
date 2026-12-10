@@ -6,6 +6,7 @@ const joinEl = document.getElementById('join');
 const lobbyEl = document.getElementById('lobby');
 const gameEl = document.getElementById('game');
 const resultEl = document.getElementById('result');
+const killshopEl = document.getElementById('killshop');
 const nameEl = document.getElementById('name');
 const enterEl = document.getElementById('enter');
 const readyBtn = document.getElementById('readyBtn');
@@ -54,6 +55,13 @@ document.querySelectorAll('.heroes button').forEach(btn => {
 });
 readyBtn.onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'ready' })); };
 document.getElementById('againBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'restart' })); };
+document.getElementById('closeKill').onclick = () => killshopEl.classList.add('hidden');
+document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll' })); };
+document.getElementById('killOdds').innerHTML = [
+  ['C 小赚', '+2%', '45%'], ['B 手气不错', '+4%', '25%'],
+  ['A 赌对了', '+7%', '15%'], ['S 大赚', '+12%', '8%'],
+  ['SS 暴富', '+20%', '5%'], ['SSS 赌神附体', '+35%', '2%']
+].map(x => `${x[0]}：${x[1]}，${x[2]}`).join('<br>');
 
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
@@ -93,6 +101,10 @@ document.querySelectorAll('#tiers button').forEach(btn => {
 });
 
 cv.addEventListener('pointerdown', e => {
+  if (state && state.killNpc) {
+    const kn = worldToScreen(state.killNpc.x, state.killNpc.y);
+    if (Math.hypot(e.clientX - kn.x, e.clientY - kn.y) < 34) { openKillshop(); return; }
+  }
   if (e.clientX > innerWidth * 0.55) return;
   joy.active = true; joy.id = e.pointerId; joy.bx = e.clientX; joy.by = e.clientY; joy.x = 0; joy.y = 0;
   cv.setPointerCapture(e.pointerId);
@@ -107,6 +119,30 @@ cv.addEventListener('pointermove', e => {
 function endJoy(e) { if (e.pointerId === joy.id) { joy.active = false; joy.x = 0; joy.y = 0; } }
 cv.addEventListener('pointerup', endJoy);
 cv.addEventListener('pointercancel', endJoy);
+
+function updateKillshop() {
+  if (!state) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || !me.killShop) return;
+  const k = me.killShop;
+  document.getElementById('killStats').innerHTML =
+    `<span>杀敌数：<b>${k.kills}</b></span><span>打金效率：<b>+${Math.round(k.bonus * 100)}%</b></span><span>保底：<b>${k.pity}/${k.pityAfter}</b></span>`;
+  const btn = document.getElementById('rollBtn');
+  btn.disabled = !k.canRoll;
+  btn.textContent = k.bonus >= k.maxBonus ? '打金效率已满' : `抽一次（${k.costPerRoll} 杀敌）`;
+}
+
+function openKillshop() {
+  if (!state) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me) return;
+  if (Math.hypot(me.x - state.killNpc.x, me.y - state.killNpc.y) > 140) {
+    toast('走到中央广场雕像旁找赌狗');
+    return;
+  }
+  killshopEl.classList.remove('hidden');
+  updateKillshop();
+}
 
 function updateUI() {
   if (!state) return;
@@ -145,12 +181,14 @@ function updateUI() {
     document.getElementById('atk').textContent = me.attack;
     document.getElementById('spd').textContent = me.speed.toFixed(1);
     document.getElementById('gain').textContent = me.gain;
+    document.getElementById('kills').textContent = me.killShop ? me.killShop.kills : 0;
     document.getElementById('cAttack').textContent = Math.floor(40 * me.attack);
     document.getElementById('cSpeed').textContent = Math.floor(100 * Math.round(me.speed * 5));
     document.getElementById('cGain').textContent = Math.floor(70 * me.gain);
     document.querySelectorAll('#tiers button').forEach(b => b.classList.toggle('sel', Number(b.dataset.tier) === me.goldTier));
     const homeNames = { r1: '1 号（左上）', r2: '2 号（右上）', r3: '3 号（左下）', r4: '4 号（右下）' };
     document.getElementById('hint').textContent = `你的练功房：${homeNames[me.home] || me.home} · WASD/左侧摇杆走进去 · 靠近金币自动打`;
+    updateKillshop();
   }
   document.getElementById('waveText').textContent = inLobby ? '准备广场' : `第 ${state.wave} / ${state.totalWaves} 波`;
   document.getElementById('statueFill').style.width = Math.max(0, state.statue.hp / state.statue.maxHp * 100) + '%';
@@ -205,6 +243,17 @@ function draw() {
   const sw = 120;
   ctx.fillStyle = '#2a1410'; ctx.fillRect(st.x-sw/2, st.y+46, sw, 7);
   ctx.fillStyle = '#f2b84b'; ctx.fillRect(st.x-sw/2, st.y+46, sw * Math.max(0, state.statue.hp/state.statue.maxHp), 7);
+
+  // 赌狗 NPC
+  if (state.killNpc) {
+    const kn = worldToScreen(state.killNpc.x, state.killNpc.y);
+    ctx.beginPath(); ctx.arc(kn.x, kn.y, 18, 0, Math.PI*2);
+    ctx.fillStyle = '#6b3fa0'; ctx.fill(); ctx.strokeStyle = '#e0b3ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('赌狗', kn.x, kn.y + 4);
+    ctx.font = '10px system-ui'; ctx.fillStyle = '#d8c49a'; ctx.fillText('点击抽奖', kn.x, kn.y + 30);
+    ctx.textAlign = 'left';
+  }
 
   for (const pk of state.packs) {
     const p = worldToScreen(pk.x, pk.y);
