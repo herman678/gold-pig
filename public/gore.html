@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>断肢战斗原型 — 赌狗赌狗越赌越有</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0a08;color:#f2e5c8;font-family:system-ui,"Microsoft YaHei",sans-serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #hud{position:fixed;left:16px;top:14px;pointer-events:none;text-shadow:0 2px 6px #000}
+  #hud h1{margin:0;font-size:18px;color:#f2b84b;letter-spacing:1px}
+  #hud p{margin:5px 0;font-size:12px;color:#c9b88d}
+  #status{position:fixed;right:16px;top:14px;text-align:right;font-size:13px;line-height:1.7;background:#0009;border:1px solid #4b3c23;border-radius:8px;padding:8px 12px}
+  #status b{color:#f2b84b}
+  #hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:#c9b88d;background:#000a;border:1px solid #4b3c23;border-radius:8px;padding:7px 12px;white-space:nowrap}
+  #age{position:fixed;inset:0;z-index:20;background:#080706f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+  #age h2{margin:0;color:#f2b84b;font-size:26px}
+  #age p{margin:0;color:#b9a887;font-size:13px;max-width:520px;line-height:1.7}
+  #age button{padding:11px 28px;border:0;border-radius:8px;background:#f2b84b;color:#1b140b;font-weight:800;font-size:16px;cursor:pointer}
+  #age .off{background:#2a2115;color:#d8c49a;border:1px solid #5d4a2a;font-size:13px;padding:8px 18px}
+  #toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#000d;color:#ffd77a;padding:7px 14px;border-radius:7px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud">
+  <h1>断肢战斗原型</h1>
+  <p>写实低模 · 部位命中 · 断头断手 · 血雾</p>
+</div>
+<div id="status">
+  <div>明军：<b id="hp">100</b></div>
+  <div>斩首：<b id="kills">0</b></div>
+  <div>断肢：<b id="parts">0</b></div>
+</div>
+<div id="hint">WASD 移动 · 点击敌人头部/手臂攻击 · 空格横扫</div>
+<div id="toast"></div>
+
+<div id="age">
+  <h2>18+ 内容提示</h2>
+  <p>本原型包含虚构的断肢、血液和战斗表现，仅用于游戏机制测试。继续即表示你已年满 18 岁，并接受此类虚构暴力内容。</p>
+  <button id="enter">我已满 18 岁，进入</button>
+  <button id="noGore" class="off">进入并关闭血腥表现</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"/vendor/three/three.module.js"}}
+</script>
+<script type="module" src="/gore.js"></script>
+</body>
+</html>
