@@ -6,6 +6,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 const killshop = require('./systems/killshop');
 const books = require('./systems/books');
+const accounts = require('./systems/accounts');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -81,6 +82,12 @@ const game = {
   nextMonsterId: 1,
   victory: false,
   defeat: false,
+  savedBoss: null,
+  savedBossSummoned: false,
+  savedBossActive: false,
+  statueInvincible: false,
+  lockFarm: false,
+  earlyVotes: new Set(),
   lastEvent: ''
 };
 
@@ -97,12 +104,16 @@ function safeName(raw) {
   return s || `玩家${nextId}`;
 }
 function colorFor(id) { return ['#f2b84b', '#59c3ff', '#ff6b8a', '#8ee36b'][id % 4]; }
-function newPlayer(ws, name) {
+function newPlayer(ws, name, email) {
   const idx = players.size % 4;
+  const account = email ? accounts.getOrCreate(email) : null;
   const p = {
     id: nextId++,
     ws,
     name: safeName(name),
+    email: email || null,
+    account,
+    gearBonuses: account ? accounts.equippedBonuses(account) : { attack: 0, speed: 0, gold: 0 },
     color: colorFor(idx),
     hero: 'warrior',
     heroName: HEROES.warrior.name,
@@ -137,6 +148,8 @@ function newPlayer(ws, name) {
 function publicPlayer(p) {
   return {
     id: p.id, name: p.name, color: p.color, hero: p.hero, heroName: p.heroName,
+    email: p.email,
+    account: accounts.publicAccount(p.account),
     x: Math.round(p.x), y: Math.round(p.y), home: p.home, room: p.room,
     gold: Math.floor(p.gold), goldLevel: p.goldLevel, goldTier: p.goldTier, pigs: p.pigs,
     killShop: killshop.snapshot(p.killShop),
@@ -146,6 +159,7 @@ function publicPlayer(p) {
       return s;
     })(),
     attack: p.attack, speed: Number(p.speed.toFixed(2)), gain: p.gain,
+    cardResult: p.cardResult || null,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
     alive: p.alive, ready: p.ready
   };
@@ -157,10 +171,14 @@ function state() {
     countdown: Math.ceil(game.countdown), prep: Math.ceil(game.prep),
     waveTimer: Math.ceil(game.waveTimer), wave: game.wave, totalWaves: TOTAL_WAVES,
     waveCleared: game.waveCleared,
-    statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)) },
+    statue: { ...game.statue, hp: Math.max(0, Math.round(game.statue.hp)), invincible: game.statueInvincible },
     bookNpcs,
     killNpcs,
     monsters: game.monsters.map(monsterOut),
+    savedBoss: game.savedBoss ? { ...game.savedBoss, hp: Math.max(0, Math.round(game.savedBoss.hp)) } : null,
+    savedBossSummoned: game.savedBossSummoned,
+    lockFarm: game.lockFarm,
+    earlyVotes: [...game.earlyVotes],
     rooms, packs: Object.values(packs).map(pk => ({
       ...pk,
       monsters: pk.monsters.map(m => ({ i: m.i, hp: Math.round(m.hp), maxHp: m.maxHp }))
@@ -199,6 +217,8 @@ function nearestMonster(p, range = 105) {
   return best;
 }
 function attackTarget(p) {
+  const sb = game.savedBoss;
+  if (sb && sb.hp > 0 && Math.hypot(p.x - sb.x, p.y - sb.y) < 160) return { kind: 'savedboss', obj: sb };
   const m = nearestMonster(p);
   if (m) return { kind: 'monster', obj: m };
   const pk = goldPackAt(p);
@@ -209,8 +229,8 @@ function applyGold(p, amount) {
   p.gold += amount; p.totalGold += amount;
 }
 function syncBooksStats(p) {
-  p.attack = HEROES.warrior.attack + p.books.attack + (p.killShop.extras.attack || 0);
-  p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed + (p.killShop.extras.speed || 0)) * 100) / 100);
+  p.attack = HEROES.warrior.attack + p.books.attack + (p.killShop.extras.attack || 0) + (p.gearBonuses.attack || 0);
+  p.speed = Math.min(5, Math.round((HEROES.warrior.speed + p.books.speed + (p.killShop.extras.speed || 0) + (p.gearBonuses.speed || 0)) * 100) / 100);
 }
 function playerHit(p) {
   const crit = Math.random() < (p.killShop.bonuses.crit || 0);
@@ -231,12 +251,49 @@ function damageMonster(p, m) {
     }
   }
 }
+function damageSavedBoss(p, sb) {
+  const hit = playerHit(p);
+  sb.hp -= hit.damage;
+  if (sb.hp <= 0) {
+    sb.hp = 0;
+    game.savedBossActive = false;
+    game.phase = 'cards';
+    game.lastEvent = '存档 BOSS 击败，翻牌抽取存档装备';
+    for (const pl of players.values()) {
+      const q = accounts.rollQuality();
+      const gear = accounts.createGear(1, q);
+      if (pl.account) accounts.addGear(pl.account, gear);
+      pl.cardResult = gear;
+      send(pl, { type: 'card_result', gear, account: accounts.publicAccount(pl.account) });
+    }
+  }
+}
+function startSavedBoss() {
+  if (game.phase !== 'victory' || game.savedBossSummoned) return false;
+  game.savedBossSummoned = true;
+  game.savedBossActive = true;
+  game.lockFarm = true;
+  game.statueInvincible = true;
+  game.phase = 'savedboss';
+  game.savedBoss = { x: 800, y: 430, hp: 80000, maxHp: 80000, cd: 1.5 };
+  game.lastEvent = '存档 BOSS 降临：神坛无敌，练功房封场';
+  for (const p of players.values()) p.cardResult = null;
+  return true;
+}
+function failSavedBoss(reason = '放弃挑战') {
+  if (game.phase !== 'savedboss') return;
+  game.savedBossActive = false;
+  game.phase = 'defeat';
+  game.defeat = true;
+  game.lastEvent = `${reason}：本局结束，不发放存档装备`;
+}
 function damagePack(p, pk) {
+  if (game.lockFarm) return;
   // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
   const hit = playerHit(p);
   for (const m of pk.monsters) if (m.hp > 0) m.hp -= hit.damage;
   if (pk.monsters.every(m => m.hp <= 0)) {
-    const reward = Math.round(pk.reward * (1 + (p.killShop.bonuses.gold || 0)));
+    const reward = Math.round(pk.reward * (1 + (p.killShop.bonuses.gold || 0) + (p.gearBonuses.gold || 0)));
     applyGold(p, reward);
     // 饷银怪也给斩首数：一包 5 只，全部算击杀。
     killshop.addKills(p.killShop, PACK_COUNT * (1 + (p.killShop.bonuses.kill || 0)));
@@ -263,6 +320,7 @@ function spawnMonster({ boss = false, wave = game.wave, hp = 100, damage = 10, n
 }
 function beginWave(n) {
   game.wave = n;
+  game.earlyVotes.clear();
   const cfg = WAVES[n];
   if (!cfg) return;
   if (cfg.bossHp) {
@@ -280,8 +338,26 @@ function beginWave(n) {
   game.waveCleared = false;
   game.lastEvent = `第 ${n} 波：${cfg.bossName || cfg.name}`;
 }
+function requestEarlyWave(p) {
+  if (game.phase !== 'playing' || game.monsters.length > 0 || game.wave >= TOTAL_WAVES) return false;
+  if (!(game.prep > 0 || game.waveTimer > 0)) return false;
+  const next = game.wave === 0 ? 1 : game.wave + 1;
+  if (players.size <= 1) {
+    game.prep = 0; game.waveTimer = 0;
+    beginWave(next);
+    return true;
+  }
+  game.earlyVotes.add(p.id);
+  if (game.earlyVotes.size >= players.size) {
+    game.prep = 0; game.waveTimer = 0;
+    beginWave(next);
+  }
+  return true;
+}
 function startGame() {
   game.phase = 'playing'; game.ready.clear(); game.victory = false; game.defeat = false;
+  game.savedBoss = null; game.savedBossSummoned = false; game.savedBossActive = false;
+  game.statueInvincible = false; game.lockFarm = false; game.earlyVotes.clear();
   game.prep = PREP_TIME; game.wave = 0; game.waveTimer = 0; game.waveCleared = false;
   game.monsters = []; game.nextMonsterId = 1;
   for (const r of rooms) packs[r.id] = makePack(r.id, 1);
@@ -290,6 +366,8 @@ function startGame() {
     p.ready = false; p.gold = 0; p.totalGold = 0; p.goldLevel = 1; p.goldTier = 1; p.pigs = 0;
     p.killShop = killshop.createState();
     p.books = books.createBooksState();
+    p.cardResult = null; p.cardAck = false;
+    if (p.account) p.gearBonuses = accounts.equippedBonuses(p.account);
     p.hero = 'warrior'; p.heroName = HEROES.warrior.name;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     syncBooksStats(p);
@@ -300,13 +378,32 @@ function startGame() {
 function resetToLobby() {
   game.phase = 'lobby'; game.countdown = 0; game.prep = PREP_TIME; game.wave = 0;
   game.waveTimer = 0; game.monsters = []; game.victory = false; game.defeat = false;
+  game.savedBoss = null; game.savedBossActive = false; game.savedBossSummoned = false;
+  game.statueInvincible = false; game.lockFarm = false; game.earlyVotes.clear();
   game.statue.hp = STATUE_MAX; game.lastEvent = '等待玩家准备';
   for (const p of players.values()) {
     p.ready = false; p.alive = true; p.hp = p.maxHp; p.respawn = 0;
+    p.cardResult = null; p.cardAck = false;
     p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
   }
 }
 
+function tickSavedBoss(dt) {
+  const sb = game.savedBoss;
+  if (!sb || sb.hp <= 0) return;
+  sb.cd = (sb.cd || 1.5) - dt;
+  if (sb.cd > 0) return;
+  sb.cd = 1.5;
+  const alive = alivePlayers();
+  let target = null, best = 120;
+  for (const p of alive) {
+    const d = Math.hypot(p.x - sb.x, p.y - sb.y);
+    if (d < best) { best = d; target = p; }
+  }
+  if (!target) return;
+  target.hp -= 120;
+  if (target.hp <= 0) { target.hp = 0; target.alive = false; target.respawn = RESPAWN_TIME; game.lastEvent = `${target.name} 被存档 BOSS 击倒`; }
+}
 function tick(dt) {
   for (const p of [...players.values()]) {
     if (Date.now() - p.lastSeen > 45000) { p.ws.terminate(); continue; }
@@ -317,7 +414,7 @@ function tick(dt) {
     }
     const r = roomAt(p.x, p.y); p.room = r ? r.id : 'plaza';
 
-    if (game.phase === 'lobby' || game.phase === 'victory' || game.phase === 'defeat') continue;
+    if (game.phase === 'lobby' || game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'cards') continue;
 
     if (!p.alive) {
       p.respawn -= dt;
@@ -331,7 +428,9 @@ function tick(dt) {
     if (p.atkCd <= 0) {
       const t = attackTarget(p);
       if (t) {
-        if (t.kind === 'monster') damageMonster(p, t.obj); else damagePack(p, t.obj);
+        if (t.kind === 'monster') damageMonster(p, t.obj);
+        else if (t.kind === 'savedboss') damageSavedBoss(p, t.obj);
+        else damagePack(p, t.obj);
         p.atkCd = 1 / Math.max(0.2, p.speed);
       } else p.atkCd = 0.1;
     }
@@ -347,6 +446,7 @@ function tick(dt) {
     } else { game.countdown = 5; }
     return;
   }
+  if (game.phase === 'savedboss') { tickSavedBoss(dt); return; }
   if (game.phase !== 'playing') return;
 
   if (game.prep > 0) {
@@ -384,6 +484,7 @@ function tick(dt) {
       if (m.cd <= 0) {
         m.cd = m.atkInterval || 1;
         if (target === game.statue) {
+          if (game.statueInvincible) continue;
           // 雕像只受攻击次数影响：小怪 1，BOSS 4。
           game.statue.hp -= m.statueHits || 1;
           if (game.statue.hp <= 0) { game.statue.hp = 0; game.phase = 'defeat'; game.defeat = true; game.lastEvent = '雕像被摧毁，游戏失败'; }
@@ -417,7 +518,13 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     let p = [...players.values()].find(x => x.ws === ws);
-    if (msg.type === 'join' && !p) { p = newPlayer(ws, msg.name); send(p, state()); return; }
+    if (msg.type === 'join' && !p) {
+      const email = msg.email ? accounts.normalizeEmail(msg.email) : `guest_${Date.now()}@local`;
+      if (!email) { ws.send(JSON.stringify({ type: 'toast', text: '邮箱格式不正确' })); return; }
+      p = newPlayer(ws, msg.name, email);
+      send(p, state());
+      return;
+    }
     if (!p) return;
     p.lastSeen = Date.now();
     if (msg.type === 'input') {
@@ -494,6 +601,20 @@ wss.on('connection', ws => {
           p.x = home.x + 195; p.y = home.y + 175;
           send(p, { type: 'toast', text: `已回${home.name}` });
         }
+      }
+    } else if (msg.type === 'summon_savedboss' && game.phase === 'victory') {
+      if (startSavedBoss()) broadcast({ type: 'toast', text: '存档 BOSS 降临！神坛无敌，练功房封场' });
+      else send(p, { type: 'toast', text: '本局已经召唤过存档 BOSS' });
+    } else if (msg.type === 'giveup_savedboss' && game.phase === 'savedboss') {
+      failSavedBoss('放弃挑战');
+    } else if (msg.type === 'early_wave' && game.phase === 'playing') {
+      if (!requestEarlyWave(p)) send(p, { type: 'toast', text: '现在不能提前出怪' });
+      else if (players.size > 1) send(p, { type: 'toast', text: `已确认提前出怪（${game.earlyVotes.size}/${players.size}）` });
+    } else if (msg.type === 'card_ack' && game.phase === 'cards') {
+      p.cardAck = true;
+      if ([...players.values()].every(x => x.cardAck)) {
+        game.phase = 'victory';
+        game.lastEvent = '存档装备已入账，可重新开一局';
       }
     } else if (msg.type === 'restart') {
       resetToLobby();

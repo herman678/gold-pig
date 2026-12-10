@@ -28,7 +28,9 @@ const gameEl = document.getElementById('game');
 const resultEl = document.getElementById('result');
 const killshopEl = document.getElementById('killshop');
 const booksEl = document.getElementById('books');
+const cardsEl = document.getElementById('cards');
 const nameEl = document.getElementById('name');
+const emailEl = document.getElementById('email');
 const enterEl = document.getElementById('enter');
 const readyBtn = document.getElementById('readyBtn');
 
@@ -42,16 +44,17 @@ let lastPhase = '';
 let toastTimer = 0;
 let bookPage = 1;
 let killPage = 1;
+let cardShownFor = null;
 
 function toast(text) {
   const el = document.getElementById('toast');
   el.textContent = text; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1400);
 }
-function connect(name) {
+function connect(name, email) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name, email }));
   ws.onmessage = ev => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'welcome') {
@@ -66,7 +69,11 @@ function connect(name) {
   };
   ws.onclose = () => toast('连接断开，刷新重试');
 }
-enterEl.onclick = () => connect(nameEl.value.trim() || '无名猎人');
+enterEl.onclick = () => {
+  const email = emailEl.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('请输入有效邮箱，用于存档'); return; }
+  connect(nameEl.value.trim() || '无名猎人', email);
+};
 nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') enterEl.click(); });
 
 document.querySelectorAll('.heroes button').forEach(btn => {
@@ -87,6 +94,10 @@ document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState ===
 document.getElementById('roll5Btn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll5' })); };
 document.getElementById('tpRoom').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'room' })); };
 document.getElementById('tpHome').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'home' })); };
+document.getElementById('earlyBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'early_wave' })); };
+document.getElementById('summonBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'summon_savedboss' })); };
+document.getElementById('giveupBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'giveup_savedboss' })); };
+document.getElementById('cardTake').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'card_ack' })); cardsEl.classList.add('hidden'); };
 document.querySelectorAll('.killtabs button').forEach(btn => {
   btn.onclick = () => {
     if (btn.disabled) return;
@@ -137,6 +148,13 @@ document.querySelectorAll('#tiers button').forEach(btn => {
 });
 
 cv.addEventListener('pointerdown', e => {
+  if (state && state.phase === 'victory' && !state.savedBossSummoned) {
+    const st = worldToScreen(state.statue.x, state.statue.y);
+    if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 52) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'summon_savedboss' }));
+      return;
+    }
+  }
   if (state && state.bookNpcs) {
     for (const npc of state.bookNpcs) {
       const p = worldToScreen(npc.x, npc.y);
@@ -276,11 +294,48 @@ function renderBooks() {
   batch.textContent = canBatch ? '一键学习本页' : '本页已学完';
 }
 
+function renderCards(me) {
+  if (state.phase !== 'cards' || !me || !me.cardResult) {
+    cardsEl.classList.add('hidden');
+    return;
+  }
+  const gear = me.cardResult;
+  if (cardShownFor !== gear.id) {
+    cardShownFor = gear.id;
+    document.getElementById('cardItem').textContent = `${gear.name} · 难度 1 专属存档装备`;
+    document.getElementById('cardTake').classList.add('hidden');
+    const row = document.getElementById('cardRow');
+    row.innerHTML = '';
+    const colors = ['#e8dfc8', '#79ad76', '#75a9d2', '#ae80d6', '#e89a47'];
+    for (let i = 0; i < 5; i++) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.textContent = '?';
+      card.onclick = () => {
+        if (card.dataset.done) return;
+        for (const c of row.children) {
+          c.dataset.done = '1';
+          const q = c === card ? gear : { qualityName: '?', color: colors[Math.floor(Math.random() * 5)] };
+          c.classList.add('open');
+          if (c === card) c.classList.add('picked');
+          c.textContent = c === card ? `${gear.qualityName}\n${gear.name}` : '??';
+          c.style.color = q.color || '#f2b84b';
+          c.style.whiteSpace = 'pre-line';
+        }
+        document.getElementById('cardTake').classList.remove('hidden');
+      };
+      row.appendChild(card);
+    }
+  }
+  cardsEl.classList.remove('hidden');
+}
+
 function updateUI() {
   if (!state) return;
   const me = state.players.find(p => p.id === myId);
   const inLobby = state.phase === 'lobby';
   const ended = state.phase === 'victory' || state.phase === 'defeat';
+  const inCards = state.phase === 'cards';
 
   if (inLobby) {
     lobbyEl.classList.remove('hidden'); gameEl.classList.add('hidden'); resultEl.classList.add('hidden');
@@ -299,8 +354,8 @@ function updateUI() {
       resultEl.classList.remove('hidden');
       document.getElementById('resultTitle').textContent = state.phase === 'victory' ? '胜利' : '失败';
       document.getElementById('resultText').textContent = state.phase === 'victory'
-        ? '第 10 波 BOSS 已被击败。下一版将结算存档装备。'
-        : '雕像被摧毁，本局结束。局内所有东西清空。';
+        ? (state.savedBossSummoned ? '存档 BOSS 已处理，可重新开一局。' : '第 10 波 BOSS 已击败。点击中央雕像或下方按钮召唤存档 BOSS，每局仅一次。')
+        : '本局结束。局内所有东西清空，无法再获得存档装备。';
     } else {
       resultEl.classList.add('hidden');
     }
@@ -320,14 +375,24 @@ function updateUI() {
     updateKillshop();
     renderBooks();
   }
-  document.getElementById('waveText').textContent = inLobby ? '准备广场' : `第 ${state.wave} / ${state.totalWaves} 波`;
+  const early = document.getElementById('earlyBtn');
+  const waiting = state.phase === 'playing' && state.monsters.length === 0 && (state.prep > 0 || state.waveTimer > 0) && state.wave < state.totalWaves;
+  early.classList.toggle('hidden', !waiting);
+  if (waiting) {
+    const next = state.wave === 0 ? 1 : state.wave + 1;
+    early.textContent = next % 5 === 0 ? '提前出 BOSS' : '提前出怪';
+  }
+  document.getElementById('summonBtn').classList.toggle('hidden', !(state.phase === 'victory' && !state.savedBossSummoned));
+  document.getElementById('giveupBtn').classList.toggle('hidden', state.phase !== 'savedboss');
+  renderCards(me);
+  document.getElementById('waveText').textContent = inLobby ? '准备广场' : (state.phase === 'savedboss' ? '存档 BOSS' : (state.phase === 'cards' ? '翻牌结算' : `第 ${state.wave} / ${state.totalWaves} 波`));
   document.getElementById('statueFill').style.width = Math.max(0, state.statue.hp / state.statue.maxHp * 100) + '%';
-  document.getElementById('statueText').textContent = `雕像 ${state.statue.hp} / ${state.statue.maxHp}`;
-  document.getElementById('timerText').textContent = inLobby ? '' : (
+  document.getElementById('statueText').textContent = state.statue.invincible ? '神坛无敌' : `雕像 ${state.statue.hp} / ${state.statue.maxHp}`;
+  document.getElementById('timerText').textContent = inLobby ? '' : (state.phase === 'savedboss' ? '不限时 · 放弃即结束' : (state.phase === 'cards' ? '翻牌中' : (
     state.prep > 0 ? `第一波 ${state.prep}s` :
     (state.monsters.length > 0 ? `本波剩余 ${state.monsters.length} 只` :
       (state.waveTimer > 0 ? `下一波 ${state.waveTimer}s` : '等待下一波'))
-  );
+  )));
 }
 
 function worldToScreen(x, y) { return { x: x - camera.x + innerWidth / 2, y: y - camera.y + innerHeight / 2 }; }
@@ -507,6 +572,17 @@ function draw() {
       ctx.fillStyle = '#a34b2c'; ctx.fill(); ctx.strokeStyle = '#ffb08a'; ctx.lineWidth = 2; ctx.stroke();
     }
     const bw = m.boss?100:40; ctx.fillStyle='#3a0c08'; ctx.fillRect(p.x-bw/2,p.y+24,bw,4); ctx.fillStyle='#ff5c3d'; ctx.fillRect(p.x-bw/2,p.y+24,bw*Math.max(0,m.hp/m.maxHp),4);
+  }
+
+  if (state.savedBoss && state.savedBoss.hp > 0) {
+    const p = worldToScreen(state.savedBoss.x, state.savedBoss.y);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 42, 0, Math.PI*2);
+    ctx.fillStyle = '#5e1014'; ctx.fill(); ctx.strokeStyle = '#ff5c3d'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#ffd0c0'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('存档 BOSS', p.x, p.y + 4); ctx.textAlign = 'left';
+    const bw = 160;
+    ctx.fillStyle = '#2a0b08'; ctx.fillRect(p.x - bw/2, p.y + 50, bw, 8);
+    ctx.fillStyle = '#ff5c3d'; ctx.fillRect(p.x - bw/2, p.y + 50, bw * Math.max(0, state.savedBoss.hp / state.savedBoss.maxHp), 8);
   }
 
   for (const pl of state.players) {
