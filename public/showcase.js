@@ -1,4 +1,4 @@
-import * as THREE from '/vendor/three/three.module.js';
+﻿import * as THREE from '/vendor/three/three.module.js';
 import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from '/vendor/three/addons/utils/SkeletonUtils.js';
@@ -10,12 +10,12 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.98;
+renderer.toneMappingExposure = 1.18;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x120e08);
-scene.fog = new THREE.Fog(0x120e08, 22, 50);
+scene.background = new THREE.Color(0x9db8c9);
+scene.fog = new THREE.Fog(0x9db8c9, 26, 62);
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 let zoom = 1;
@@ -39,24 +39,24 @@ function updateCamera() {
 }
 updateCamera();
 
-scene.add(new THREE.HemisphereLight(0x9fb4d0, 0x2a1c10, 1.9));
-const sun = new THREE.DirectionalLight(0xffd2a0, 3.2);
+scene.add(new THREE.HemisphereLight(0xc4d9e8, 0x6b5a42, 2.6));
+const sun = new THREE.DirectionalLight(0xfff0d2, 5.2);
 sun.position.set(-8, 15, 9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 });
 sun.shadow.bias = -0.0008;
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0x6d8fc8, 1.5);
+const rim = new THREE.DirectionalLight(0x9fb7d6, 1.1);
 rim.position.set(9, 7, -9);
 scene.add(rim);
-const fill = new THREE.DirectionalLight(0xff9a4a, 0.8);
+const fill = new THREE.DirectionalLight(0xd8e4ef, 0.55);
 fill.position.set(3, 3, 10);
 scene.add(fill);
-const gateLight = new THREE.PointLight(0xffb060, 1.8, 14, 2);
+const gateLight = new THREE.PointLight(0xffd8a8, 0.8, 14, 2);
 gateLight.position.set(0, 3.2, -7.4);
 scene.add(gateLight);
-const heroLight = new THREE.PointLight(0xffc27a, 3.0, 9, 2);
+const heroLight = new THREE.PointLight(0xffe0b8, 1.1, 9, 2);
 heroLight.position.set(0, 4.2, 2.2);
 scene.add(heroLight);
 
@@ -65,13 +65,13 @@ function groundTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#241b11'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#4f3f2b'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 1600; i++) {
     const s = 1 + Math.random() * 7;
-    g.fillStyle = `rgba(${55 + Math.random() * 35},${42 + Math.random() * 25},${25 + Math.random() * 16},${0.15 + Math.random() * 0.3})`;
+    g.fillStyle = `rgba(${95 + Math.random() * 40},${76 + Math.random() * 32},${50 + Math.random() * 22},${0.15 + Math.random() * 0.28})`;
     g.fillRect(Math.random() * 512, Math.random() * 512, s, s);
   }
-  g.strokeStyle = 'rgba(15,11,7,.7)'; g.lineWidth = 3;
+  g.strokeStyle = 'rgba(45,34,21,.28)'; g.lineWidth = 2;
   for (let y = 0; y < 512; y += 64) {
     for (let x = 0; x < 512; x += 64) {
       g.strokeRect(x + (Math.random() * 5), y + (Math.random() * 5), 60, 60);
@@ -86,14 +86,14 @@ function groundTexture() {
 }
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(34, 28),
-  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1, color: 0xd0b88e })
+  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1, color: 0xe0cba6 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
 // 中央石台
-const stone = new THREE.MeshStandardMaterial({ color: 0x4c3f2d, roughness: 0.96 });
+const stone = new THREE.MeshStandardMaterial({ color: 0x77664e, roughness: 0.96 });
 for (const [r, y] of [[4.1, 0.08], [3.35, 0.16], [2.6, 0.24]]) {
   const dais = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.15, 0.16, 48), stone);
   dais.position.set(0, y, -1.8); dais.receiveShadow = true; scene.add(dais);
@@ -107,9 +107,9 @@ function brazier(x, z) {
   pole.position.set(x, 0.9, z); pole.castShadow = true; scene.add(pole);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.25, 10), new THREE.MeshStandardMaterial({ color: 0x2b241c, roughness: 0.8, metalness: 0.4 }));
   bowl.position.set(x, 1.84, z); bowl.castShadow = true; scene.add(bowl);
-  const light = new THREE.PointLight(0xff7a2f, 3.2, 9, 2);
+  const light = new THREE.PointLight(0xff7a2f, 0.9, 7, 2);
   light.position.set(x, 2.25, z); scene.add(light);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 8), new THREE.MeshBasicMaterial({ color: 0xff9a3d, transparent: true, opacity: 0.85 }));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 8), new THREE.MeshBasicMaterial({ color: 0xffa04d, transparent: true, opacity: 0.55 }));
   flame.position.set(x, 2.12, z); scene.add(flame);
   return { light, flame };
 }
@@ -218,8 +218,8 @@ const hazeCanvas = document.createElement('canvas');
 hazeCanvas.width = 256; hazeCanvas.height = 256;
 const hg = hazeCanvas.getContext('2d');
 const grad = hg.createRadialGradient(128, 128, 8, 128, 128, 128);
-grad.addColorStop(0, 'rgba(214,147,72,.55)');
-grad.addColorStop(0.45, 'rgba(140,82,35,.16)');
+grad.addColorStop(0, 'rgba(228,216,190,.32)');
+grad.addColorStop(0.45, 'rgba(150,145,126,.10)');
 grad.addColorStop(1, 'rgba(0,0,0,0)');
 hg.fillStyle = grad; hg.fillRect(0, 0, 256, 256);
 const hazeTex = new THREE.CanvasTexture(hazeCanvas);
@@ -299,14 +299,14 @@ async function main() {
 
   if (assets.gate) placeStatic(assets.gate, 0, -9.2, 4.7);
   const units = [];
-  if (assets.hero) units.push(unit(assets.hero, 2.45, 0, 1.6, Math.PI, 'idle'));
+  if (assets.hero) units.push(unit(assets.hero, 2.65, 0, 1.6, Math.PI, 'idle'));
   if (assets.qing) {
-    units.push(unit(assets.qing, 2.25, -2.6, -1.0, 0, null));
-    units.push(unit(assets.qing, 2.25, 2.6, -1.0, 0, null));
-    units.push(unit(assets.qing, 2.25, 0, -4.2, 0, null));
+    units.push(unit(assets.qing, 1.9, -2.6, -1.0, 0, null));
+    units.push(unit(assets.qing, 1.9, 2.6, -1.0, 0, null));
+    units.push(unit(assets.qing, 1.9, 0, -4.2, 0, null));
     // 背景压阵的八旗兵
     [[-6.2, -6.2], [-3.1, -6.6], [3.1, -6.6], [6.2, -6.2]].forEach(([x, z]) => {
-      units.push(unit(assets.qing, 1.85, x, z, 0, null));
+      units.push(unit(assets.qing, 1.6, x, z, 0, null));
     });
   }
   return units;
@@ -359,4 +359,6 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+
+
 
