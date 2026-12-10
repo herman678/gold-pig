@@ -175,7 +175,9 @@ enemy.rotation.y = Math.PI;
 scene.add(enemy);
 
 // 敌人固定 3 刀死亡；断肢纯视觉，不影响任何数值
-const ENEMY_MAX_HP = 3;
+// 数值演示：第 1 波斥候 120 HP，玩家基础攻击 20；实际游戏由服务端兵书/装备属性决定
+const PLAYER_ATTACK = 20;
+const ENEMY_MAX_HP = 120;
 let enemyHp = ENEMY_MAX_HP;
 const detached = [];
 const bursts = [];
@@ -196,6 +198,8 @@ function toast(text) {
 
 function updateHud() {
   document.getElementById('hp').textContent = Math.max(0, Math.round(playerHp));
+  const ehp = document.getElementById('ehp');
+  if (ehp) ehp.textContent = Math.max(0, Math.round(enemyHp));
   document.getElementById('kills').textContent = kills;
   document.getElementById('parts').textContent = dismembered;
 }
@@ -270,14 +274,15 @@ function killEnemy(hitPoint) {
 
 function attackAt(point) {
   if (!started || attackCooldown > 0 || enemy.userData.dead) return;
-  attackCooldown = 0.45;
+  attackCooldown = 1.0; // 基础攻速 1 次/秒；实际由服务端属性决定
   player.userData.swing = 0.25;
   const d = player.position.distanceTo(enemy.position);
   if (d > 2.4) { toast('太远了，靠近再砍'); return; }
   const p = new THREE.Vector3();
   if (point) p.copy(point); else p.set(enemy.position.x, 1.2, enemy.position.z);
   if (goreOn) bloodBurst(p, 0.55);
-  enemyHp -= 1; // 固定 1 刀，不按部位、不改攻击数值
+  enemyHp -= PLAYER_ATTACK; // 伤害由攻击力决定；断肢只在死亡时随机触发
+  updateHud();
   if (enemyHp <= 0) killEnemy(p);
 }
 
