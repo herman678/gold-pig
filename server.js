@@ -87,6 +87,9 @@ const game = {
   savedBossActive: false,
   statueInvincible: false,
   lockFarm: false,
+  crowdPool: 0,
+  crowdUsed: false,
+  crowdPause: 0,
   earlyVotes: new Set(),
   lastEvent: ''
 };
@@ -178,6 +181,9 @@ function state() {
     savedBoss: game.savedBoss ? { ...game.savedBoss, hp: Math.max(0, Math.round(game.savedBoss.hp)) } : null,
     savedBossSummoned: game.savedBossSummoned,
     lockFarm: game.lockFarm,
+    crowdPool: game.crowdPool,
+    crowdUsed: game.crowdUsed,
+    crowdPause: Math.ceil(game.crowdPause),
     earlyVotes: [...game.earlyVotes],
     rooms, packs: Object.values(packs).map(pk => ({
       ...pk,
@@ -358,6 +364,7 @@ function startGame() {
   game.phase = 'playing'; game.ready.clear(); game.victory = false; game.defeat = false;
   game.savedBoss = null; game.savedBossSummoned = false; game.savedBossActive = false;
   game.statueInvincible = false; game.lockFarm = false; game.earlyVotes.clear();
+  game.crowdPool = 0; game.crowdUsed = false; game.crowdPause = 0;
   game.prep = PREP_TIME; game.wave = 0; game.waveTimer = 0; game.waveCleared = false;
   game.monsters = []; game.nextMonsterId = 1;
   for (const r of rooms) packs[r.id] = makePack(r.id, 1);
@@ -380,6 +387,7 @@ function resetToLobby() {
   game.waveTimer = 0; game.monsters = []; game.victory = false; game.defeat = false;
   game.savedBoss = null; game.savedBossActive = false; game.savedBossSummoned = false;
   game.statueInvincible = false; game.lockFarm = false; game.earlyVotes.clear();
+  game.crowdPool = 0; game.crowdUsed = false; game.crowdPause = 0;
   game.statue.hp = STATUE_MAX; game.lastEvent = '等待玩家准备';
   for (const p of players.values()) {
     p.ready = false; p.alive = true; p.hp = p.maxHp; p.respawn = 0;
@@ -449,6 +457,10 @@ function tick(dt) {
   if (game.phase === 'savedboss') { tickSavedBoss(dt); return; }
   if (game.phase !== 'playing') return;
 
+  if (game.crowdPause > 0) {
+    game.crowdPause -= dt;
+    return;
+  }
   if (game.prep > 0) {
     game.prep -= dt;
     if (game.prep <= 0) beginWave(1);
@@ -562,33 +574,29 @@ wss.on('connection', ws => {
         const r = roomAt(p.x, p.y);
         if (r) packs[r.id] = makePack(r.id, tier);
       }
-    } else if ((msg.type === 'killshop_roll' || msg.type === 'killshop_roll5') && game.phase === 'playing') {
+    } else if ((msg.type === 'killshop_roll' || msg.type === 'killshop_lucky' || msg.type === 'killshop_high') && game.phase === 'playing') {
       if (msg.type === 'killshop_roll') {
-        const r = killshop.roll(p.killShop, game.wave);
+        const r = killshop.roll(p.killShop);
         if (!r.ok) send(p, { type: 'toast', text: r.error });
         else {
-          if (r.silver > 0) applyGold(p, r.silver);
           syncBooksStats(p);
-          send(p, {
-            type: 'toast',
-            text: `${r.isNew ? '新条目' : '重复'}：${r.name}${r.silver ? `，+${r.silver} 军饷` : ''}（${r.collectedCount}/8）${r.page2Unlocked ? ' · 第2页已解锁' : ''}`
-          });
+          send(p, { type: 'toast', text: `${r.isNew ? '新条目' : '重复'}：${r.name}（${r.collectedCount}/8）` });
+        }
+      } else if (msg.type === 'killshop_lucky') {
+        const r = killshop.lucky(p.killShop);
+        if (!r.ok) send(p, { type: 'toast', text: r.error });
+        else if (!r.triggered) send(p, { type: 'toast', text: r.text || '一发入魂未触发' });
+        else {
+          syncBooksStats(p);
+          send(p, { type: 'toast', text: `一发入魂：${r.name}（${r.collectedCount}/8）` });
         }
       } else {
-        const r = killshop.rollFive(p.killShop, game.wave);
+        const r = killshop.rollHigh(p.killShop);
         if (!r.ok) send(p, { type: 'toast', text: r.error });
         else {
-          if (r.totalSilver > 0) applyGold(p, r.totalSilver);
           syncBooksStats(p);
-          send(p, { type: 'toast', text: `五连：出 ${r.results.filter(x => x.isNew).length} 个新条目，共 +${r.totalSilver} 军饷（${r.collectedCount}/8）` });
+          send(p, { type: 'toast', text: `${r.jackpot ? '大奖！' : ''}${r.name}：${r.desc}` });
         }
-      }
-    } else if (msg.type === 'killshop_exchange' && game.phase === 'playing') {
-      const r = killshop.exchange(p.killShop, String(msg.item || ''));
-      if (!r.ok) send(p, { type: 'toast', text: r.error });
-      else {
-        syncBooksStats(p);
-        send(p, { type: 'toast', text: `兑换 ${r.name}，消耗 ${r.cost} 斩首数，剩余库存 ${r.stockLeft}` });
       }
     } else if (msg.type === 'teleport' && game.phase === 'playing') {
       if (!p.alive) send(p, { type: 'toast', text: '复活后才能传送' });
@@ -607,6 +615,22 @@ wss.on('connection', ws => {
       else send(p, { type: 'toast', text: '本局已经召唤过存档 BOSS' });
     } else if (msg.type === 'giveup_savedboss' && game.phase === 'savedboss') {
       failSavedBoss('放弃挑战');
+    } else if (msg.type === 'crowd_fund' && game.phase === 'playing') {
+      if (game.crowdUsed) send(p, { type: 'toast', text: '本局众筹已成功触发过' });
+      else if (game.wave >= TOTAL_WAVES) send(p, { type: 'toast', text: '第 10 波已开始，不能众筹' });
+      else {
+        const amount = 500;
+        if (p.gold < amount) send(p, { type: 'toast', text: `需要 ${amount} 军饷` });
+        else {
+          p.gold -= amount;
+          game.crowdPool += amount;
+          if (game.crowdPool >= 2500) {
+            game.crowdUsed = true;
+            game.crowdPause = 120;
+            game.lastEvent = '众筹达成：波次暂停 2 分钟';
+          }
+        }
+      }
     } else if (msg.type === 'early_wave' && game.phase === 'playing') {
       if (!requestEarlyWave(p)) send(p, { type: 'toast', text: '现在不能提前出怪' });
       else if (players.size > 1) send(p, { type: 'toast', text: `已确认提前出怪（${game.earlyVotes.size}/${players.size}）` });

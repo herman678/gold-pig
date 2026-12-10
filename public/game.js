@@ -92,10 +92,12 @@ document.getElementById('bookBatch').onclick = () => {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'book_batch', page: bookPage }));
 };
 document.getElementById('rollBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll' })); };
-document.getElementById('roll5Btn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_roll5' })); };
+document.getElementById('luckyBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_lucky' })); };
+document.getElementById('highBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_high' })); };
 document.getElementById('tpRoom').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'room' })); };
 document.getElementById('tpHome').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'teleport', target: 'home' })); };
 document.getElementById('earlyBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'early_wave' })); };
+document.getElementById('crowdBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'crowd_fund' })); };
 document.getElementById('summonBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'summon_savedboss' })); };
 document.getElementById('giveupBtn').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'giveup_savedboss' })); };
 document.getElementById('cardTake').onclick = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'card_ack' })); cardsEl.classList.add('hidden'); };
@@ -196,7 +198,7 @@ function updateKillshop() {
     const n = Number(b.dataset.kpage);
     b.classList.toggle('sel', n === killPage);
     b.disabled = n === 2 && !k.page2Unlocked;
-    b.textContent = n === 1 ? `杀敌抽奖 ${k.collectedCount}/8` : '限量兑换';
+    b.textContent = n === 1 ? `杀敌抽奖 ${k.collectedCount}/8` : '高阶抽奖';
   });
   document.getElementById('killPage1').classList.toggle('hidden', killPage !== 1);
   document.getElementById('killPage2').classList.toggle('hidden', killPage !== 2);
@@ -205,14 +207,15 @@ function updateKillshop() {
     `<span>斩首数：<b>${k.kills}</b></span><span>收获：<b>${k.collectedCount}/8</b></span>` +
     `<span>金币效率：<b>+${Math.round(k.bonuses.gold * 100)}%</b></span>` +
     `<span>杀敌加成：<b>+${Math.round(k.bonuses.kill * 100)}%</b></span>` +
-    `<span>暴击率：<b>${Math.round(k.bonuses.crit * 100)}%</b></span>`;
+    `<span>暴击率：<b>${Math.round(k.bonuses.crit * 100)}%</b></span>` +
+    `<span>攻击：<b>+${k.extras.attack}</b></span><span>攻速：<b>+${k.extras.speed.toFixed(2)}</b></span>`;
 
   const roll = document.getElementById('rollBtn');
   roll.disabled = !k.canRoll;
   roll.textContent = `抽一次（${k.rollCost}）`;
-  const roll5 = document.getElementById('roll5Btn');
-  roll5.disabled = !k.canRollFive;
-  roll5.textContent = `五连（${k.fiveCost}）`;
+  const lucky = document.getElementById('luckyBtn');
+  lucky.disabled = !k.canLucky;
+  lucky.textContent = k.luckyUsed ? '一发入魂已用' : '一发入魂（免费）';
 
   document.getElementById('killList').innerHTML = k.page1.map(e => `
     <div class="killitem ${e.collected ? 'on' : ''}">
@@ -220,21 +223,14 @@ function updateKillshop() {
       <span>${e.collected ? '已获得' : e.weight + '%'}</span>
     </div>`).join('');
 
-  document.getElementById('killShopList').innerHTML = k.page2.map(item => {
-    const soldOut = item.stock <= 0;
-    const limit = item.bought >= item.limit;
-    const poor = k.kills < item.cost;
-    const dis = !k.page2Unlocked || soldOut || limit || poor;
-    return `<div class="killitem ${soldOut ? '' : 'on'}">
-      <div><b>${item.name}</b><br><span>${item.desc}</span><br><span>库存 ${item.stock} · 已兑 ${item.bought}/${item.limit}</span></div>
-      <button data-item="${item.key}" ${dis ? 'disabled' : ''}>${soldOut ? '售罄' : limit ? '已限购' : item.cost + ' 斩首'}</button>
-    </div>`;
-  }).join('');
-  document.querySelectorAll('#killShopList button[data-item]').forEach(btn => {
-    btn.onclick = () => {
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'killshop_exchange', item: btn.dataset.item }));
-    };
-  });
+  const high = document.getElementById('highBtn');
+  high.disabled = !k.canHigh;
+  high.textContent = `高阶抽奖（${k.highCost}）`;
+  document.getElementById('killHighList').innerHTML = k.page2.map(e => `
+    <div class="killitem ${e.jackpot ? 'on' : ''}">
+      <div><b>${e.name}${e.jackpot ? ' · 大奖' : ''}</b><br><span>${e.desc}</span></div>
+      <span>${e.weight}%</span>
+    </div>`).join('');
 }
 
 function openKillshop(npc) {
@@ -412,6 +408,11 @@ function updateUI() {
     const next = state.wave === 0 ? 1 : state.wave + 1;
     early.textContent = next % 5 === 0 ? '提前出 BOSS' : '提前出怪';
   }
+  const crowd = document.getElementById('crowdBtn');
+  const canCrowd = state.phase === 'playing' && !state.crowdUsed && state.wave < state.totalWaves;
+  crowd.classList.toggle('hidden', !canCrowd);
+  crowd.textContent = state.crowdPause > 0 ? `停波中 ${state.crowdPause}s` : `众筹停波 ${state.crowdPool}/2500`;
+  crowd.disabled = state.crowdPause > 0;
   document.getElementById('summonBtn').classList.toggle('hidden', !(state.phase === 'victory' && !state.savedBossSummoned));
   document.getElementById('giveupBtn').classList.toggle('hidden', state.phase !== 'savedboss');
   renderCards(me);
@@ -419,6 +420,7 @@ function updateUI() {
   document.getElementById('statueFill').style.width = Math.max(0, state.statue.hp / state.statue.maxHp * 100) + '%';
   document.getElementById('statueText').textContent = state.statue.invincible ? '神坛无敌' : `雕像 ${state.statue.hp} / ${state.statue.maxHp}`;
   document.getElementById('timerText').textContent = inLobby ? '' : (state.phase === 'savedboss' ? '不限时 · 放弃即结束' : (state.phase === 'cards' ? '翻牌中' : (
+    state.crowdPause > 0 ? `众筹停波 ${state.crowdPause}s` :
     state.prep > 0 ? `第一波 ${state.prep}s` :
     (state.monsters.length > 0 ? `本波剩余 ${state.monsters.length} 只` :
       (state.waveTimer > 0 ? `下一波 ${state.waveTimer}s` : '等待下一波'))

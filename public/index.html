@@ -59,6 +59,7 @@
   </div>
   <div id="waveButtons">
     <button id="earlyBtn" class="hidden">提前出怪</button>
+    <button id="crowdBtn" class="hidden">众筹停波</button>
     <button id="summonBtn" class="hidden">召唤存档 BOSS</button>
     <button id="giveupBtn" class="hidden">放弃存档 BOSS</button>
   </div>
@@ -94,17 +95,18 @@
     <button data-kpage="2">限量兑换</button>
   </div>
   <div id="killPage1">
-    <p class="muted">单抽 15 斩首 · 五连 70 斩首 · 未收集条目优先 · 集齐 8 条解锁兑换</p>
+    <p class="muted">单抽 20 斩首 · 一发入魂每局免费 1 次（有概率不触发）· 集齐 8 条解锁第 2 页</p>
     <div id="killStats" class="killstats"></div>
     <div id="killButtons">
-      <button id="rollBtn">抽一次（15）</button>
-      <button id="roll5Btn">五连（70）</button>
+      <button id="rollBtn">抽一次（20）</button>
+      <button id="luckyBtn">一发入魂（免费 1 次）</button>
     </div>
     <div id="killList" class="killlist"></div>
   </div>
   <div id="killPage2" class="hidden">
-    <p class="muted">第 2 页：每人独立库存与限购，售罄即锁定</p>
-    <div id="killShopList" class="killlist"></div>
+    <p class="muted">第 2 页：60 斩首随机高阶池，均衡为主，小概率大奖</p>
+    <button id="highBtn">高阶抽奖（60）</button>
+    <div id="killHighList" class="killlist"></div>
   </div>
   <button id="closeKill" class="closebtn">关闭</button>
 </div>
