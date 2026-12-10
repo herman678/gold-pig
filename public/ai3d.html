@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AI 3D 明军将领 — 预览</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0b08;color:#f2e5c8;font-family:system-ui,"Microsoft YaHei",sans-serif}
+#app{position:fixed;inset:0}
+#info{position:fixed;left:16px;top:14px;font-size:12px;line-height:1.8;color:#c9b88d;text-shadow:0 2px 5px #000}
+#info b{color:#f2b84b}
+#hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:#c9b88d;background:#000a;padding:6px 12px;border:1px solid #4b3c23;border-radius:7px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="info">
+  <b>AI 3D 明军将领 v2</b><br>
+  <span id="stats">加载中…</span>
+</div>
+<div id="hint">拖动旋转 · 滚轮缩放</div>
+<script>
+  window.addEventListener('error', e => {
+    const s = document.getElementById('stats');
+    if (s) s.textContent = '错误：' + (e.message || e.error?.message || '脚本加载失败');
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const s = document.getElementById('stats');
+    if (s) s.textContent = '错误：' + (e.reason?.message || e.reason || 'Promise 失败');
+  });
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from '/vendor/three/three.module.js';
+import { GLTFLoader } from '/vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '/vendor/three/addons/libs/meshopt_decoder.module.js';
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0b08);
+scene.fog = new THREE.Fog(0x0d0b08, 8, 20);
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
+let theta = 0.5, phi = 1.25, radius = 6.5;
+const target = new THREE.Vector3(0, 1.1, 0);
+function updateCamera() {
+  camera.position.set(
+    target.x + radius * Math.sin(phi) * Math.cos(theta),
+    target.y + radius * Math.cos(phi),
+    target.z + radius * Math.sin(phi) * Math.sin(theta)
+  );
+  camera.lookAt(target);
+}
+updateCamera();
+
+scene.add(new THREE.HemisphereLight(0xa9bfd6, 0x2a1c10, 2.2));
+const sun = new THREE.DirectionalLight(0xffd9a0, 4.0);
+sun.position.set(-3, 7, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x6f8fc4, 1.2);
+rim.position.set(4, 3, -4); scene.add(rim);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.MeshStandardMaterial({ color: 0x21190f, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 48), new THREE.MeshBasicMaterial({ color: 0x9c7430, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; scene.add(ring);
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+let model = null, tris = 0, verts = 0, mats = 0;
+let mixer = null, actions = {};
+
+function fit(obj, height) {
+  const b = new THREE.Box3().setFromObject(obj);
+  const s = new THREE.Vector3(); b.getSize(s);
+  const scale = height / Math.max(0.001, s.y);
+  obj.scale.setScalar(scale);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= b2.min.y;
+  const c = new THREE.Vector3(); b2.getCenter(c);
+  obj.position.x -= c.x; obj.position.z -= c.z;
+}
+
+loader.load('/assets/models/ai3d/ming-general-v2-anim.glb', gltf => {
+  model = gltf.scene;
+  fit(model, 2.15);
+  model.traverse(n => {
+    if (!n.isMesh) return;
+    n.castShadow = true; n.receiveShadow = true;
+    const g = n.geometry;
+    if (g.index) tris += g.index.count / 3; else if (g.attributes.position) tris += g.attributes.position.count / 3;
+    if (g.attributes.position) verts += g.attributes.position.count;
+    if (n.material) mats += 1;
+  });
+  scene.add(model);
+  mixer = new THREE.AnimationMixer(model);
+  for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+  if (actions.idle) actions.idle.play();
+  document.getElementById('stats').innerHTML =
+    `三角面 <b>${Math.round(tris)}</b> · 顶点 <b>${verts}</b> · 材质 <b>${mats}</b><br>` +
+    `动作 <b>${gltf.animations.map(a => a.name).join(' / ')}</b><br>` +
+    `1 待机 · 2 走路 · 3 挥砍`;
+}, undefined, err => {
+  document.getElementById('stats').textContent = '加载失败：' + err.message;
+  console.error(err);
+});
+
+let dragging = false, lx = 0, ly = 0;
+renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  theta -= (e.clientX - lx) * 0.008;
+  phi = Math.max(0.55, Math.min(1.45, phi - (e.clientY - ly) * 0.006));
+  lx = e.clientX; ly = e.clientY; updateCamera();
+});
+addEventListener('wheel', e => {
+  e.preventDefault();
+  radius = Math.max(3.2, Math.min(11, radius * (e.deltaY > 0 ? 1.08 : 0.92)));
+  updateCamera();
+}, { passive: false });
+addEventListener('keydown', e => {
+  const map = { Digit1: 'idle', Digit2: 'walk', Digit3: 'slash' };
+  const name = map[e.code];
+  if (!name || !actions[name]) return;
+  for (const a of Object.values(actions)) a.stop();
+  actions[name].reset().fadeIn(0.15).play();
+});
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+const clock = new THREE.Clock();
+function animate() {
+  const t = clock.getElapsedTime();
+  if (mixer) mixer.update(clock.getDelta());
+  if (model) model.position.y += Math.sin(t * 1.5) * 0.0008;
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
