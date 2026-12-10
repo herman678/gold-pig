@@ -19,7 +19,7 @@ scene.fog = new THREE.Fog(0x9db8c9, 26, 62);
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 let zoom = 1;
-const target = new THREE.Vector3(0, 1.7, -2.7);
+const target = new THREE.Vector3(0, 1.8, -1.8);
 let theta = 1.24, phi = 0.95, radius = 28;
 
 function updateCamera() {
@@ -30,7 +30,7 @@ function updateCamera() {
   );
   camera.lookAt(target);
   const aspect = innerWidth / innerHeight;
-  const v = 13.8 / zoom;
+  const v = 17.0 / zoom;
   camera.left = -v * aspect / 2;
   camera.right = v * aspect / 2;
   camera.top = v / 2;
@@ -227,6 +227,80 @@ const haze = new THREE.Mesh(new THREE.PlaneGeometry(17, 11), new THREE.MeshBasic
 haze.position.set(0, 5.2, -16);
 scene.add(haze);
 
+// 场景标签
+function makeLabel(text, x, y, z, color = '#e8c77d', scale = 2.0) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(8,7,4,.82)'; g.fillRect(0, 0, 512, 96);
+  g.strokeStyle = '#8b6a35'; g.lineWidth = 3; g.strokeRect(3, 3, 506, 90);
+  g.font = 'bold 40px "Microsoft YaHei",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = color; g.fillText(text, 256, 50);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.position.set(x, y, z); sp.scale.set(scale, scale * 96 / 512, 1); sp.renderOrder = 20;
+  scene.add(sp);
+  return sp;
+}
+
+// 练功房：平台、矮墙、饷银包、书童/赌狗、标牌
+const roomDefs = [
+  { x: -9.2, z: -3.0, name: '练功房 1' },
+  { x: 9.2, z: -3.0, name: '练功房 2' },
+  { x: -9.2, z: 4.6, name: '练功房 3' },
+  { x: 9.2, z: 4.6, name: '练功房 4' }
+];
+const roomMat = new THREE.MeshStandardMaterial({ color: 0x8b7658, roughness: 1 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8a53c, metalness: 0.55, roughness: 0.35 });
+function npc(x, z, color) {
+  const g = new THREE.Group();
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.05, 7), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+  robe.position.y = 0.62; robe.castShadow = true; g.add(robe);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb98a62, roughness: 1 }));
+  head.position.y = 1.25; head.castShadow = true; g.add(head);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.1, 8), darkStone);
+  hat.position.y = 1.4; g.add(hat);
+  g.position.set(x, 0.28, z); scene.add(g);
+  return g;
+}
+function trainingRoom(def) {
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.18, 4.6), roomMat);
+  floor.position.y = 0.09; floor.receiveShadow = true; floor.castShadow = true; g.add(floor);
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.55, 0.18), wallMat);
+    side.position.set(0, 0.45, s * 2.3); side.castShadow = true; g.add(side);
+    const side2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 4.7), wallMat);
+    side2.position.set(s * 3.4, 0.45, 0); side2.castShadow = true; g.add(side2);
+  }
+  // 饷银堆
+  for (let i = 0; i < 14; i++) {
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.035, 12), goldMat);
+    coin.position.set((Math.random() - 0.5) * 0.9, 0.24 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
+    coin.rotation.z = Math.random() * 0.4; coin.castShadow = true; g.add(coin);
+  }
+  // 书童 / 赌狗
+  npc(-2.2, 1.3, 0x496b7a); npc(2.2, 1.3, 0x5a3d72);
+  // 兵器架 / 木人
+  const dummy = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 7), new THREE.MeshStandardMaterial({ color: 0x5a3b20 }));
+  post.position.y = 0.85; post.castShadow = true; dummy.add(post);
+  const arms = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.12), new THREE.MeshStandardMaterial({ color: 0x5a3b20 }));
+  arms.position.y = 1.25; dummy.add(arms);
+  dummy.position.set(0, 0.18, -1.2); g.add(dummy);
+  g.position.set(def.x, 0, def.z); scene.add(g);
+  makeLabel(def.name, def.x, 2.0, def.z, '#e8c77d', 2.4);
+  makeLabel('书童 · 赌狗', def.x, 1.05, def.z + 2.1, '#b9c8c9', 1.6);
+}
+roomDefs.forEach(trainingRoom);
+
+// 中央神坛
+const altarBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 1.5), darkStone);
+altarBase.position.set(0, 0.55, -1.9); altarBase.castShadow = true; scene.add(altarBase);
+const altarGold = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), goldMat);
+altarGold.position.set(0, 1.25, -1.9); altarGold.castShadow = true; scene.add(altarGold);
+makeLabel('镇国神坛', 0, 2.35, -1.9, '#ffd77a', 2.5);
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const load = path => loader.loadAsync(path);
@@ -268,20 +342,29 @@ function unit(gltf, height, x, z, rotY, clipName = null) {
   model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
   const mixer = new THREE.AnimationMixer(model);
   const clips = gltf.animations || [];
+  const actions = {};
+  for (const c of clips) actions[c.name] = mixer.clipAction(c);
   const clip = clipName ? clips.find(a => a.name === clipName) : clips[0];
-  if (clip) mixer.clipAction(clip).play();
+  if (clip) actions[clip.name].play();
+  function setAction(name) {
+    if (!actions[name] || actions[name].isRunning()) return;
+    for (const a of Object.values(actions)) {
+      if (a.isRunning() && a !== actions[name]) a.fadeOut(0.18);
+    }
+    actions[name].reset().fadeIn(0.18).play();
+  }
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.48, 0.56, 32),
     new THREE.MeshBasicMaterial({ color: 0xb88a3b, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; root.add(ring);
   scene.add(root);
-  return { root, mixer };
+  return { root, mixer, actions, setAction };
 }
 
 async function main() {
   const list = [
-    ['gate', '/assets/models/ming/gate.glb'],
+    ['gate', '/assets/models/ai3d/ming-city-gate-v1.glb'],
     ['hero', '/assets/models/ai3d/ming-general-v2-anim.glb'],
     ['qing', '/assets/models/ai3d/qing-soldier-v1.glb']
   ];
@@ -314,8 +397,14 @@ async function main() {
 
 const clock = new THREE.Clock();
 let units = [];
+let heroUnit = null;
+const held = new Set();
+addEventListener('keydown', e => { if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) { e.preventDefault(); held.add(e.code); } });
+addEventListener('keyup', e => held.delete(e.code));
+addEventListener('blur', () => held.clear());
 main().then(u => {
   units = u;
+  heroUnit = units[0] || null;
   document.getElementById('load').classList.add('off');
 }).catch(err => {
   console.error(err);
@@ -344,6 +433,23 @@ addEventListener('resize', () => {
 function animate() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
+  if (heroUnit) {
+    let dx = 0, dz = 0;
+    if (held.has('KeyW')) dz -= 1;
+    if (held.has('KeyS')) dz += 1;
+    if (held.has('KeyA')) dx -= 1;
+    if (held.has('KeyD')) dx += 1;
+    if (dx || dz) {
+      const len = Math.hypot(dx, dz);
+      heroUnit.root.position.x += (dx / len) * 2.8 * dt;
+      heroUnit.root.position.z += (dz / len) * 2.8 * dt;
+      heroUnit.root.position.x = Math.max(-13, Math.min(13, heroUnit.root.position.x));
+      heroUnit.root.position.z = Math.max(-7, Math.min(7, heroUnit.root.position.z));
+      heroUnit.setAction('walk');
+    } else {
+      heroUnit.setAction('idle');
+    }
+  }
   for (const u of units) u.mixer.update(dt);
   for (const b of braziers) b.flame.scale.y = 0.9 + Math.sin(t * 9 + b.flame.position.x) * 0.18;
   for (let i = 0; i < banners.length; i++) {
@@ -359,6 +465,8 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+
+
 
 
 
