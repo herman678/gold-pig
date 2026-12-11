@@ -170,7 +170,7 @@ export function setupTrainingExam(app, game) {
     respawnAt = { x: game.player.pos.x, z: game.player.pos.z, yaw: game.player.yaw };
     respawnT = 5;
     respawnEl.style.display = 'block';
-    respawnEl.innerHTML = `复活倒计时 <b>5</b><small>原地复活 · 不进入过场</small>`;
+    respawnEl.innerHTML = `复活倒计时 <b>5</b>`;
   });
 
   const uiMsg = ui.querySelector('#trainMsg');
@@ -573,7 +573,7 @@ export function setupTrainingExam(app, game) {
     update(dt) {
       if (respawnT > 0) {
         respawnT = Math.max(0, respawnT - dt);
-        respawnEl.innerHTML = `复活倒计时 <b>${Math.ceil(respawnT)}</b><small>原地复活 · 不进入过场</small>`;
+        respawnEl.innerHTML = `复活倒计时 <b>${Math.ceil(respawnT)}</b>`;
         if (respawnT <= 0) {
           respawnEl.style.display = 'none';
           const p = game.player;
