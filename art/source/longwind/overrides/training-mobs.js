@@ -245,6 +245,8 @@ export async function spawnTrainingMobs(game) {
   // 站桩输出：玩家靠近金币堆时持续掉血
   let tick = 0;
   let atkTick = 0;
+  let autoComboIdx = 0;
+  const AUTO_COMBO = ['attack1', 'attack2', 'attack3', 'attack4'];
   const v = new THREE.Vector3();
   const hitP = new THREE.Vector3();
 
@@ -342,7 +344,7 @@ export async function spawnTrainingMobs(game) {
           const dx = P.pos.x - eb.pos.x, dz = P.pos.z - eb.pos.z;
           if (dx * dx + dz * dz <= 3.6 * 3.6 && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
             P.yaw = Math.atan2(eb.pos.x - P.pos.x, eb.pos.z - P.pos.z);
-            try { P.startAttack('attack1'); } catch { /* ignore */ }
+            try { P.startAttack(AUTO_COMBO[autoComboIdx++ % AUTO_COMBO.length]); } catch { /* ignore */ }
           }
         } else {
           let near = null, best = 3.2 * 3.2;
@@ -356,7 +358,7 @@ export async function spawnTrainingMobs(game) {
             // 自动面向最近目标，保证自动攻击能打中
             P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
             try {
-              P.startAttack('attack1');
+              P.startAttack(AUTO_COMBO[autoComboIdx++ % AUTO_COMBO.length]);
               setTimeout(aoeAll, 180);
             } catch { /* ignore transient state */ }
           }

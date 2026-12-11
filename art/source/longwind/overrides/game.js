@@ -329,6 +329,15 @@ export class Game {
   /** Menu-level input: start, pause, restart, pointer lock. Returns true if it swallowed this frame's input. */
   _meta(input) {
     const b = input.b;
+    // 练功房：关闭手动出招，点击只用于 UI / 不开刀
+    if (this.__trainingAutoOnly) {
+      for (const k of ['light', 'heavy', 'special']) {
+        if (!b[k]) continue;
+        b[k].pressed = false;
+        b[k].down = false;
+        if ('held' in b[k]) b[k].held = 0;
+      }
+    }
     if (this.state === 'title') {
       if (!this.autopilot && (b.start.pressed || b.light.pressed || b.dodge.pressed)) { this.director.begin(0); input.requestLock(); input.clear(); return true; }
       return true;
