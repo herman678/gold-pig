@@ -4,7 +4,7 @@ export function spawnTrainingMobs(game) {
   if (!game || game.__trainingMobs) return;
   game.__trainingMobs = true;
   const spots = [
-    [-6.0, 1.0], [-3.0, -3.8], [0, -5.2], [3.0, -3.8], [6.0, 1.0]
+    [-1.2, -4.6], [0, -5.4], [1.2, -4.6], [-0.6, -6.4], [0.6, -6.4]
   ];
   const gold = 0xc79a36;
   for (let i = 0; i < spots.length; i++) {
@@ -12,6 +12,8 @@ export function spawnTrainingMobs(game) {
     const e = game.spawnEnemy('bandit', x, z, Math.atan2(-x, -z), { name: '饷银怪', sub: `${i + 1}/5` });
     if (!e) continue;
     e.hp = e.maxHp = 260;
+    // 经济怪：站桩聚集，不追人、不走位，只有玩家靠近才挨打
+    e.holdUntil = 1e9;
     e.group.scale.setScalar(0.92);
     e.group.traverse((o) => {
       if (!o.isMesh || !o.material) return;

@@ -32,6 +32,7 @@ export default async function (app) {
   const { LEVEL } = await import('../levels/index.js');
   const { LAYOUT } = await import('../world/layout.js');
   const BI = LAYOUT.biome, EV = LEVEL.env ?? {};
+  if (LEVEL.id === 'training') { p.set('nointro', '1'); p.set('state', 'explore'); }
   app.level = LEVEL;
 
   // townsfolk bodies build in the workers while the world loads (world/citizens.js)

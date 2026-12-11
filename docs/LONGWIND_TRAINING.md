@@ -1,4 +1,4 @@
-# Long Wind 练功房视觉底座（已保存）
+﻿# Long Wind 练功房视觉底座（已保存）
 
 ## 运行位置
 
@@ -19,8 +19,8 @@
 - `src/game/game.js`：**关闭单位间碰撞，保留边界/静态碰撞**
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v5.patch`
-- 截图：`docs/screenshots/longwind-training-v5.png`
+- Patch：`art/source/longwind/training-room-v6.patch`
+- 截图：`docs/screenshots/longwind-training-v6.png`
 
 ## 启动
 
@@ -33,10 +33,15 @@ npm.cmd run preview -- --host 127.0.0.1 --port 4173
 打开：
 
 ```text
-http://127.0.0.1:4173/?level=training&state=explore&fixed=1&fy=8&fz=12&tz=-3&fov=55
+http://127.0.0.1:4173/?level=training&fixed=1
 ```
 
-点一下标题页进入，然后 `WASD` 移动。
+训练房自动跳过标题与开场镜头，直接进入。
+
+## 饷银怪说明
+
+当前用的是 Long Wind 的人形 bandit 模型染金，不是金币模型。  
+已改成经济怪行为：5 只集中站桩、不走位、不追人，只有玩家靠近才挨打。
 
 ## 当前状态
 
@@ -45,11 +50,11 @@ http://127.0.0.1:4173/?level=training&state=explore&fixed=1&fy=8&fz=12&tz=-3&fov
 - 石板校场、青瓦房、灯笼、武馆正堂
 - 正堂牌匾「镇武馆」
 - 兵器架 ×2、木人桩 ×3、饷银堆 ×5、香炉、沙袋架
-- 5 只金色饷银怪会主动攻击
+- 5 只金色饷银怪集中在场中站桩，不走位
 - **单位之间可互相穿过；边界和静态碰撞仍然生效**
 - 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
 - 固定镜头关闭 pointer lock，鼠标可以直接点 UI
-- 百户考官已能刷新、被击败后提示晋升
+- 百户考官已能刷新、被击败后提示晋升\n- 训练房自动跳过标题/开场镜头
 - 已关闭穿过镜头的中央灯笼串
 
 ## 下一步
@@ -58,3 +63,4 @@ http://127.0.0.1:4173/?level=training&state=explore&fixed=1&fy=8&fz=12&tz=-3&fov
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
