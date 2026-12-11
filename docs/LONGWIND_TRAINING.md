@@ -20,8 +20,8 @@
 - `src/game/game.js`：单位碰撞恢复（单位之间会互相挤开），边界/静态碰撞正常
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v18.patch`
-- 截图：`docs/screenshots/longwind-training-v18.png`
+- Patch：`art/source/longwind/training-room-v19.patch`
+- 截图：`docs/screenshots/longwind-training-v19.png`
 
 ## 启动
 
@@ -76,6 +76,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 

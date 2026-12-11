@@ -7,7 +7,7 @@ export default {
   env: { mood: 'golden', u: 0.70, drift: true, storm: 0, rain: 0, wet: 0, wind: 0.35, exposure: 1.15, victoryMood: null },
   layout: {
     arenaRadius: 34, playableRadius: 34,
-    playerSpawn: { x: 0, z: 1.5, yaw: Math.PI },
+    playerSpawn: { x: 0, z: 3.5, yaw: Math.PI },
     knoll: { x: 0, z: 0, r: 24, padR: 12 },
     duelCircle: { x: 0, z: 0, r: 12 },
     oldTree: { x: 900, z: 900, r: 0.5, crown: 2 },

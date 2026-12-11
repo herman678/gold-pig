@@ -31,7 +31,7 @@ export function setupTrainingExam(app, game) {
   #trainui .bossbar .b{height:8px;background:#1b0705;border:1px solid #6e2a1c;border-radius:4px;overflow:hidden}
   #trainui .bossbar .b i{display:block;height:100%;background:#c74b2f;width:100%}
   #trainui .msg{font-size:10px;color:#ffd77a;margin-top:6px;min-height:12px}
-  #trainui .econ{display:flex;gap:5px;margin-top:7px}
+  #trainui .econ{display:none}
   #trainui .econ button{flex:1;padding:6px 4px;background:#22160a;border:1px solid #7b5b2c;color:#e4c074;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto}
   #trainui .econ button em{font-style:normal;color:#a9977c;font-size:9px;display:block}
   #trainui .econ button:disabled{opacity:.45;cursor:default}
@@ -167,7 +167,7 @@ export function setupTrainingExam(app, game) {
 
   function startExam() {
     if (exam?.active) return;
-    for (const e of game.enemies) if (e.active && e.kind === 'bandit') e.despawn();
+    for (const e of game.enemies) if (e.active && e.__economy) e.despawn();
     const boss = game.spawnEnemy('swordmaster', 0, -4.5, Math.PI, { name: rank.exam, sub: 'Lv.15 突破' });
     if (!boss) { msg.textContent = '考官刷新失败'; return; }
     boss.maxHp = boss.hp = rank.hp;

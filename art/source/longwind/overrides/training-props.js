@@ -107,8 +107,8 @@ export async function createTrainingProps(app) {
       add(new THREE.CylinderGeometry(0.08, 0.09, 0.13, 10), mLinen, x + 0.45, y + 0.87, z);
     }
   }
-  desk(-6.2, 2.2, 'book');
-  desk(6.2, 2.2, 'dice');
+  desk(-4.5, -4.6, 'book');
+  desk(4.5, -4.6, 'dice');
 
   app.scene.add(root);
 

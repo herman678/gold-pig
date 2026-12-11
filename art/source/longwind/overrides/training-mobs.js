@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { bus } from '../core/bus.js';
 
 const SPOTS = [
-  [-0.45, -5.0], [0, -5.2], [0.45, -5.0], [-0.25, -5.55], [0.25, -5.55]
+  [-0.45, -0.4], [0, -0.2], [0.45, -0.4], [-0.25, 0.15], [0.25, 0.15]
 ];
 const TIERS = {
   1: { hp: 80, gold: 20, dmg: 1 },
@@ -122,18 +122,18 @@ export async function spawnTrainingMobs(game) {
 
   // 书童 / 赌狗：场景 NPC，点头顶标签打开对应操作
   const npcDefs = [
-    { x: -6.2, z: 1.2, name: '书童', text: '读书', action: 'trainBookBtn', color: 0x3f5660 },
-    { x: 6.2, z: 1.2, name: '赌狗', text: '押注', action: 'trainGambleBtn', color: 0x5a3d72 }
+    { x: -4.5, z: -5.4, name: '书童', text: '', action: 'trainBookBtn', color: 0x3f5660 },
+    { x: 4.5, z: -5.4, name: '赌狗', text: '', action: 'trainGambleBtn', color: 0x5a3d72 }
   ];
   const npcTags = [];
   const npcSpawned = [];
   for (const d of npcDefs) {
-    const e = game.spawnEnemy('bandit', d.x, d.z, Math.atan2(-d.x, -d.z), { name: d.name });
+    const e = game.spawnEnemy('bandit', d.x, d.z, 0, { name: d.name });
     if (e) npcSpawned.push({ e, d });
   }
   for (const { e, d } of npcSpawned) {
     e.holdUntil = 1e9;
-    e.active = false;
+    e.active = true;
     e.alive = true;
     e.group.visible = true;
     try { e.ch.sword.setDrawn(false); } catch { /* ignore */ }
@@ -150,7 +150,7 @@ export async function spawnTrainingMobs(game) {
     });
     const tag = document.createElement('div');
     tag.className = 'npctag';
-    tag.innerHTML = `<b>${d.name}</b><span>${d.text}</span>`;
+    tag.innerHTML = `<b>${d.name}</b>`;
     tag.onclick = () => document.getElementById(d.action)?.click();
     document.body.appendChild(tag);
     npcTags.push({ e, tag, x: d.x, z: d.z });
