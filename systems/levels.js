@@ -1,37 +1,19 @@
 'use strict';
 
-const MAX_LEVEL = 100;
+const CONFIG = require('../config/game-config.json');
+const MAX_LEVEL = CONFIG.playerConfig.maxLevel;
+const CAP_DEFS = CONFIG.levelCaps;
+
+// 四段官职：每个官职对应一个等级上限；完成后解锁下一上限
 const RANKS = [
-  {
-    name: '新兵', cap: 15,
-    exam: { bossName: '百户考官', hp: 2200, damage: 35, rewardAttack: 25, rewardHp: 200 }
-  },
-  {
-    name: '百户', cap: 30,
-    exam: { bossName: '千总考官', hp: 9500, damage: 85, rewardAttack: 65, rewardHp: 550 }
-  },
-  {
-    name: '千总', cap: 45,
-    exam: { bossName: '游击将军考官', hp: 36000, damage: 175, rewardAttack: 150, rewardHp: 1300 }
-  },
-  {
-    name: '游击将军', cap: 60,
-    exam: { bossName: '参将考官', hp: 120000, damage: 320, rewardAttack: 320, rewardHp: 2800 }
-  },
-  {
-    name: '参将', cap: 75,
-    exam: { bossName: '副总兵考官', hp: 360000, damage: 540, rewardAttack: 650, rewardHp: 5500 }
-  },
-  {
-    name: '副总兵', cap: 90,
-    exam: { bossName: '镇国大将军考官', hp: 950000, damage: 850, rewardAttack: 1300, rewardHp: 11000 }
-  },
-  {
-    name: '镇国大将军', cap: 100, exam: null
-  }
+  { name: '新兵', cap: 10, exam: { bossName: '百户考官', hp: 700, damage: 15, rewardAttack: 10, rewardHp: 80 } },
+  { name: '百户', cap: 30, exam: { bossName: '千总考官', hp: 12000, damage: 70, rewardAttack: 40, rewardHp: 400 } },
+  { name: '千总', cap: 50, exam: { bossName: '游击将军考官', hp: 80000, damage: 180, rewardAttack: 120, rewardHp: 1200 } },
+  { name: '游击将军', cap: 80, exam: { bossName: '镇国大将军考官', hp: 500000, damage: 500, rewardAttack: 400, rewardHp: 5000 } },
+  { name: '镇国大将军', cap: 100, exam: null }
 ];
 const XP_RULES = {
-  pack: { 1: 10, 2: 22, 3: 45 },
+  pack: { 1: 10, 2: 40, 3: 150 },
   wave: 15,
   boss5: 300,
   boss10: 1200,
@@ -39,7 +21,11 @@ const XP_RULES = {
 };
 
 function xpToNext(level) {
-  return 50 + (Math.max(1, Math.min(MAX_LEVEL, level)) - 1) * 25;
+  const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(level)));
+  if (lv >= MAX_LEVEL) return 0;
+  if (lv <= 20) return lv * 50;
+  if (lv <= 50) return lv * 120 + (lv - 20) ** 2 * 15;
+  return lv * 300 + (lv - 50) ** 2 * 40;
 }
 function rankOf(state) {
   const i = Math.max(0, Math.min(RANKS.length - 1, Number(state.rank) || 0));
@@ -47,7 +33,15 @@ function rankOf(state) {
   return RANKS[i];
 }
 function levelCap(state) { return rankOf(state).cap; }
-function canLevel(state) { return state.level < levelCap(state); }
+function nextCap(state) {
+  const def = CAP_DEFS.find((c) => c.capLevel === levelCap(state));
+  return def ? def.nextCap : null;
+}
+function capRequirement(state) {
+  return CAP_DEFS.find((c) => c.capLevel === levelCap(state)) || null;
+}
+function isCapped(state) { return state.level >= levelCap(state) || state.level >= MAX_LEVEL; }
+function canLevel(state) { return !isCapped(state); }
 function canExam(state) {
   const rank = rankOf(state);
   return !!rank.exam && state.level >= rank.cap && !state.examActive;
@@ -56,19 +50,37 @@ function titleFor(state) { return rankOf(state).name; }
 function attackBonus(state) { return (Math.max(1, state.level) - 1) * 3 + (state.rankAttack || 0); }
 function hpBonus(state) { return (Math.max(1, state.level) - 1) * 25 + (state.rankHp || 0); }
 
+/**
+ * 严格卡级：
+ * - 达到上限后不再获得经验，xp 强制 0。
+ * - 升级瞬间到达上限时，多余经验直接丢弃，xp 严格 0。
+ */
 function addXp(state, amount) {
   const gain = Math.max(0, Math.floor(Number(amount) || 0));
-  if (!state) return { levels: 0, capped: false };
+  if (!state) return { levels: 0, capped: false, expLost: 0 };
+  if (isCapped(state)) {
+    state.xp = 0;
+    return { levels: 0, capped: true, level: state.level, xp: 0, need: 0, expLost: gain };
+  }
   state.xp = (state.xp || 0) + gain;
   let levels = 0;
-  while (canLevel(state) && state.xp >= xpToNext(state.level)) {
-    state.xp -= xpToNext(state.level);
+  let expLost = 0;
+  while (canLevel(state)) {
+    const need = xpToNext(state.level);
+    if (state.xp < need) break;
+    state.xp -= need;
     state.level += 1;
     levels += 1;
+    if (isCapped(state)) {
+      expLost = state.xp;
+      state.xp = 0;
+      break;
+    }
   }
-  const capped = !canLevel(state);
-  if (capped) state.xp = Math.min(state.xp, xpToNext(state.level));
-  return { levels, capped, level: state.level, xp: state.xp, need: xpToNext(state.level) };
+  return {
+    levels, capped: isCapped(state), level: state.level, xp: state.xp,
+    need: isCapped(state) ? 0 : xpToNext(state.level), expLost
+  };
 }
 function promote(state) {
   if (!canExam(state)) return null;
@@ -87,17 +99,21 @@ function promote(state) {
 }
 function snapshot(state) {
   const rank = rankOf(state);
-  const exam = rank.exam;
+  const cap = rank.cap;
+  const capped = isCapped(state);
   return {
     level: state.level || 1,
-    xp: state.xp || 0,
-    need: xpToNext(state.level),
-    cap: rank.cap,
+    xp: capped ? 0 : (state.xp || 0),
+    need: capped ? 0 : xpToNext(state.level),
+    cap,
+    capped,
+    nextCap: nextCap(state),
+    capRequirement: capRequirement(state),
     rank: state.rank,
     rankName: rank.name,
     canExam: canExam(state),
     examActive: !!state.examActive,
-    exam: exam ? { bossName: exam.bossName, hp: exam.hp, damage: exam.damage, rewardAttack: exam.rewardAttack, rewardHp: exam.rewardHp } : null,
+    exam: rank.exam ? { bossName: rank.exam.bossName, hp: rank.exam.hp, damage: rank.exam.damage, rewardAttack: rank.exam.rewardAttack, rewardHp: rank.exam.rewardHp } : null,
     rankAttack: state.rankAttack || 0,
     rankHp: state.rankHp || 0,
     levelAttack: attackBonus(state),
@@ -107,6 +123,6 @@ function snapshot(state) {
 
 module.exports = {
   MAX_LEVEL, RANKS, XP_RULES,
-  xpToNext, rankOf, levelCap, canLevel, canExam, titleFor,
+  xpToNext, rankOf, levelCap, nextCap, capRequirement, isCapped, canLevel, canExam, titleFor,
   attackBonus, hpBonus, addXp, promote, snapshot
 };

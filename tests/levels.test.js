@@ -3,43 +3,43 @@
 const assert = require('assert');
 const L = require('../systems/levels');
 
-assert.strictEqual(L.RANKS.length, 7);
+assert.strictEqual(L.MAX_LEVEL, 100);
 assert.strictEqual(L.xpToNext(1), 50);
-assert.strictEqual(L.xpToNext(2), 75);
-assert.strictEqual(L.xpToNext(100), 2525);
+assert.strictEqual(L.xpToNext(20), 1000);
+assert.strictEqual(L.xpToNext(21), 21 * 120 + 15);
+assert.strictEqual(L.xpToNext(50), 50 * 120 + 30 ** 2 * 15);
+assert.strictEqual(L.xpToNext(51), 51 * 300 + 40);
+assert.strictEqual(L.xpToNext(100), 0);
 
 let s = { level: 1, xp: 0, rank: 0, rankAttack: 0, rankHp: 0 };
-assert.strictEqual(L.titleFor(s), '新兵');
-assert.strictEqual(L.levelCap(s), 15);
-assert.strictEqual(L.canExam(s), false);
-s.level = 15; s.xp = L.xpToNext(15);
+assert.strictEqual(L.levelCap(s), 10);
+assert.strictEqual(L.isCapped(s), false);
+
+// 升到 10 级时多余经验直接丢弃，xp 严格为 0
+s = { level: 9, xp: 0, rank: 0, rankAttack: 0, rankHp: 0 };
+const r = L.addXp(s, 100000);
+assert.strictEqual(s.level, 10);
+assert.strictEqual(s.xp, 0);
+assert.strictEqual(r.capped, true);
+
+// 卡级期间不再获得经验
+const r2 = L.addXp(s, 500);
+assert.strictEqual(s.level, 10);
+assert.strictEqual(s.xp, 0);
+assert.strictEqual(r2.expLost, 500);
+
+// 普通多级升级保留余量（未到上限时）
+s = { level: 1, xp: 0, rank: 0, rankAttack: 0, rankHp: 0 };
+L.addXp(s, 120); // 50+70，升到2级余70
+assert.strictEqual(s.level, 2);
+assert.strictEqual(s.xp, 70);
+
+// 晋升解锁上限
+s = { level: 10, xp: 0, rank: 0, rankAttack: 0, rankHp: 0 };
 assert.strictEqual(L.canExam(s), true);
-const before = L.attackBonus(s);
 const p = L.promote(s);
 assert.ok(p);
-assert.strictEqual(s.rank, 1);
-assert.strictEqual(L.titleFor(s), '百户');
 assert.strictEqual(L.levelCap(s), 30);
-assert.strictEqual(L.attackBonus(s), before + 25);
-assert.strictEqual(s.rankHp, 200);
-assert.strictEqual(L.canExam(s), false);
-assert.strictEqual(s.xp, 0);
+assert.strictEqual(L.isCapped(s), false);
 
-// 卡级：15 级后经验封顶，不再升级
-s = { level: 14, xp: 0, rank: 0, rankAttack: 0, rankHp: 0 };
-L.addXp(s, 400);
-assert.strictEqual(s.level, 15);
-assert.ok(s.xp <= L.xpToNext(15));
-const r = L.addXp(s, 9999);
-assert.strictEqual(r.capped, true);
-assert.strictEqual(s.level, 15);
-
-// 最终官职不再有考官
-s = { level: 90, xp: 0, rank: 5, rankAttack: 0, rankHp: 0 };
-assert.strictEqual(L.canExam(s), true);
-L.promote(s);
-assert.strictEqual(L.titleFor(s), '镇国大将军');
-assert.strictEqual(L.canExam(s), false);
-assert.strictEqual(L.levelCap(s), 100);
-
-console.log('LEVELS_TESTS_OK', { ranks: L.RANKS.length, xp1: L.xpToNext(1), max: L.MAX_LEVEL });
+console.log('LEVELS_TESTS_OK', { caps: L.RANKS.map(x => x.cap), xp20: L.xpToNext(20), xp21: L.xpToNext(21) });

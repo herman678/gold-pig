@@ -8,6 +8,7 @@ const killshop = require('./systems/killshop');
 const books = require('./systems/books');
 const accounts = require('./systems/accounts');
 const levels = require('./systems/levels');
+const GAME_CONFIG = require('./config/game-config.json');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -17,7 +18,8 @@ const BROADCAST = 1 / 10;
 const PREP_TIME = Number(process.env.PREP_TIME || 240);
 const WAVE_INTERVAL = Number(process.env.WAVE_INTERVAL || 180);
 const TOTAL_WAVES = 10;
-const RESPAWN_TIME = 15;
+const RESPAWN_TIME = Number(GAME_CONFIG.playerConfig.respawnSeconds) || 5;
+const PLAZA_RESPAWN = GAME_CONFIG.playerConfig.respawnPos || { x: 800, y: 610 };
 // 雕像按“被攻击次数”扣血，和小怪攻击力无关。
 // 小怪 1 点/次，BOSS 4 点/次。
 // 400 点：第 1 波不守约 1 分钟掉完，后期波次约 20–30 秒。
@@ -29,16 +31,9 @@ const rooms = [
   { id: 'r3', name: '练功房 3', x: 70, y: 660, w: 390, h: 260, node: 'n3' },
   { id: 'r4', name: '练功房 4', x: 1140, y: 660, w: 390, h: 260, node: 'n4' }
 ];
-// 练功房金币包：每包 5 只金币怪，靠近后一刀打全部。
-// 1 级：1 刀清，整包 100 金
-// 2 级：约 5 刀清，整包 250 金
-// 3 级：约 7 刀清，整包 600 金
-const GOLD_TIERS = {
-  1: { hp: 80, reward: 100, name: '1 级饷银包' },
-  2: { hp: 650, reward: 250, name: '2 级饷银包' },
-  3: { hp: 4200, reward: 600, name: '3 级饷银包' }
-};
-const PACK_COUNT = 5;
+// 练功房经济兵：每只独立计时补怪，数量按配置上限
+const GOLD_TIERS = Object.fromEntries(GAME_CONFIG.expMobs.map((m) => [m.tier, m]));
+const PACK_COUNT = Math.max(...GAME_CONFIG.expMobs.map((m) => m.maxCount));
 
 // 十波清兵入关表（单人基础值；多人按人数缩放血量）
 const WAVES = {
@@ -56,13 +51,14 @@ const WAVES = {
 const MULTI_HP = (online) => 1 + 0.65 * (Math.max(1, online) - 1);
 
 function makePack(roomId, tier = 1) {
-  const cfg = GOLD_TIERS[tier];
+  const cfg = GOLD_TIERS[tier] || GOLD_TIERS[1];
   return {
     id: 'p_' + roomId, room: roomId, tier,
     x: rooms.find(r => r.id === roomId).x + 195,
     y: rooms.find(r => r.id === roomId).y + 130,
-    reward: cfg.reward,
-    monsters: Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp })),
+    monsters: Array.from({ length: cfg.maxCount }, (_, i) => ({
+      i, hp: cfg.hp, maxHp: cfg.hp, alive: true, respawnAt: 0
+    })),
     clears: 0
   };
 }
@@ -147,6 +143,7 @@ function newPlayer(ws, name, email) {
     examActive: false,
     examBoss: null,
     alive: true,
+    state: 'ALIVE',
     respawn: 0,
     ready: false,
     atkCd: 0,
@@ -178,6 +175,9 @@ function publicPlayer(p) {
     xpNeed: lv.need,
     levelTitle: lv.rankName,
     levelCap: lv.cap,
+    capped: lv.capped,
+    nextCap: lv.nextCap,
+    capRequirement: lv.capRequirement,
     rank: lv.rank,
     canExam: lv.canExam,
     exam: lv.exam,
@@ -191,7 +191,8 @@ function publicPlayer(p) {
     levelHp: lv.levelHp,
     cardResult: p.cardResult || null,
     hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
-    alive: p.alive, ready: p.ready
+    alive: p.alive, state: p.state || (p.alive ? 'ALIVE' : 'DEAD'),
+    respawn: Math.max(0, Math.ceil(p.respawn || 0)), ready: p.ready
   };
 }
 const monsterOut = m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, boss: !!m.boss, level: m.level, name: m.name });
@@ -237,7 +238,7 @@ function goldPackAt(p) {
   const r = roomAt(p.x, p.y);
   if (!r) return null;
   const pk = packs[r.id];
-  if (!pk || pk.monsters.every(m => m.hp <= 0)) return null;
+  if (!pk || !pk.monsters.some(m => m.alive)) return null;
   const d = Math.hypot(p.x - pk.x, p.y - pk.y);
   return d < 150 ? pk : null;
 }
@@ -277,6 +278,13 @@ function grantXp(p, amount, source = '') {
     const up = levels.snapshot(p);
     send(p, { type: 'levelup', level: p.level, title: up.rankName, attack: p.attack, maxHp: p.maxHp });
     broadcastNotice(`${p.name} 升至 ${p.level} 级 · ${up.rankName}`, '#f2c96b');
+  }
+  if (r.capped && amount > 0) {
+    const now = Date.now();
+    if (!p.lastExpFullAt || now - p.lastExpFullAt > 2000) {
+      p.lastExpFullAt = now;
+      send(p, { type: 'exp_full', level: p.level, cap: levels.levelCap(p), reason: '等级已满，需突破' });
+    }
   }
 }
 function grantWaveXp(killer, amount, source) {
@@ -347,7 +355,7 @@ function tickExamBoss(p, dt) {
   b.cd = 1.4;
   p.hp -= b.damage;
   if (p.hp <= 0) {
-    p.hp = 0; p.alive = false; p.respawn = RESPAWN_TIME; p.examDeath = true;
+    killPlayer(p, '被考官击倒');
     failExam(p, '挑战失败');
   }
 }
@@ -420,19 +428,26 @@ function failSavedBoss(reason = '放弃挑战') {
 }
 function damagePack(p, pk) {
   if (game.lockFarm || p.examActive) return;
-  // 一刀打全部 5 只。全部清空才结算整包金币，然后立刻刷新。
+  // 一刀打全部存活经济兵；每只独立死亡、独立计时补怪
+  const cfg = GOLD_TIERS[pk.tier] || GOLD_TIERS[1];
   const hit = playerHit(p);
-  for (const m of pk.monsters) if (m.hp > 0) m.hp -= hit.damage;
-  if (pk.monsters.every(m => m.hp <= 0)) {
-    const reward = Math.round(pk.reward * (1 + (p.killShop.bonuses.gold || 0) + (p.gearBonuses.gold || 0)));
-    applyGold(p, reward);
-    // 饷银怪也给斩首数：一包 5 只，全部算击杀。
-    killshop.addKills(p.killShop, PACK_COUNT * (1 + (p.killShop.bonuses.kill || 0)));
-    grantXp(p, (levels.XP_RULES.pack[pk.tier] || 10) * PACK_COUNT, '练功房');
-    pk.clears += 1;
-    const cfg = GOLD_TIERS[pk.tier];
-    pk.monsters = Array.from({ length: PACK_COUNT }, (_, i) => ({ i, hp: cfg.hp, maxHp: cfg.hp }));
-    game.lastEvent = `${p.name} 清空 ${cfg.name}，+${reward} 军饷`;
+  let killed = 0;
+  for (const m of pk.monsters) {
+    if (!m.alive) continue;
+    m.hp -= hit.damage;
+    if (m.hp > 0) continue;
+    m.hp = 0;
+    m.alive = false;
+    m.respawnAt = Date.now() + cfg.respawnSec * 1000;
+    const gold = Math.round(cfg.gold * (1 + (p.killShop.bonuses.gold || 0) + (p.gearBonuses.gold || 0)));
+    applyGold(p, gold);
+    killshop.addKills(p.killShop, 1 * (1 + (p.killShop.bonuses.kill || 0)));
+    grantXp(p, cfg.exp, cfg.name);
+    killed += 1;
+  }
+  if (killed) {
+    pk.clears += killed;
+    game.lastEvent = `${p.name} 击杀 ${killed} 只${cfg.name}`;
   }
 }
 function spawnMonster({ boss = false, wave = game.wave, hp = 100, damage = 10, name = '' } = {}) {
@@ -506,7 +521,7 @@ function startGame() {
     p.levelAttack = 0; p.levelHp = 0; p.examActive = false; p.examBoss = null; p.examDeath = false;
     p.attack = HEROES.warrior.attack; p.speed = HEROES.warrior.speed; p.gain = HEROES.warrior.gain;
     syncBooksStats(p);
-    p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.respawn = 0;
+    p.maxHp = HEROES.warrior.hp; p.hp = p.maxHp; p.alive = true; p.state = 'ALIVE'; p.respawn = 0;
     p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
   }
 }
@@ -518,7 +533,7 @@ function resetToLobby() {
   game.crowdPool = 0; game.crowdUsed = false; game.crowdPause = 0;
   game.statue.hp = STATUE_MAX; game.lastEvent = '等待玩家准备';
   for (const p of players.values()) {
-    p.ready = false; p.alive = true; p.hp = p.maxHp; p.respawn = 0;
+    p.ready = false; p.alive = true; p.state = 'ALIVE'; p.hp = p.maxHp; p.respawn = 0;
     p.cardResult = null; p.cardAck = false;
     p.x = 800 + (p.id % 4 - 1.5) * 42; p.y = 610;
   }
@@ -538,13 +553,34 @@ function tickSavedBoss(dt) {
   }
   if (!target) return;
   target.hp -= 120;
-  if (target.hp <= 0) { target.hp = 0; target.alive = false; target.respawn = RESPAWN_TIME; game.lastEvent = `${target.name} 被存档 BOSS 击倒`; }
+  if (target.hp <= 0) killPlayer(target, '被存档 BOSS 击倒');
+}
+function killPlayer(p, reason = '阵亡') {
+  if (!p || !p.alive) return;
+  p.hp = 0;
+  p.alive = false;
+  p.state = 'DEAD';
+  p.respawn = RESPAWN_TIME;
+  p.deathRoom = p.room;
+  game.lastEvent = `${p.name} ${reason}，${RESPAWN_TIME} 秒后广场复活`;
+}
+function tickPacks() {
+  const now = Date.now();
+  for (const pk of Object.values(packs)) {
+    for (const m of pk.monsters) {
+      if (!m.alive && now >= m.respawnAt) {
+        m.alive = true;
+        m.hp = m.maxHp;
+      }
+    }
+  }
 }
 function tick(dt) {
+  tickPacks();
   for (const p of [...players.values()]) {
     if (Date.now() - p.lastSeen > 45000) { p.ws.terminate(); continue; }
     const len = Math.hypot(p.input.x, p.input.y) || 1;
-    if (p.input.x || p.input.y) {
+    if (p.alive && (p.input.x || p.input.y)) {
       p.x = clamp(p.x + (p.input.x / len) * 190 * dt, 30, 1570);
       p.y = clamp(p.y + (p.input.y / len) * 190 * dt, 40, 960);
     }
@@ -556,14 +592,19 @@ function tick(dt) {
       if (p.examActive) failExam(p, '你已阵亡');
       p.respawn -= dt;
       if (p.respawn <= 0) {
-        p.alive = true; p.hp = p.maxHp;
-        if (p.examDeath) {
-          const home = rooms.find(r => r.id === p.home);
-          if (home) { p.x = home.x + 195; p.y = home.y + 175; }
-          p.examDeath = false;
-        } else {
-          p.x = 800; p.y = 610;
-        }
+        const deathRoom = p.deathRoom;
+        p.alive = true;
+        p.state = 'ALIVE';
+        p.hp = p.maxHp;
+        p.x = PLAZA_RESPAWN.x;
+        p.y = PLAZA_RESPAWN.y;
+        p.room = 'plaza';
+        p.examActive = false;
+        p.examBoss = null;
+        p.examDeath = false;
+        p.deathRoom = null;
+        if (deathRoom && packs[deathRoom]) packs[deathRoom] = makePack(deathRoom, p.goldTier || 1);
+        game.lastEvent = `${p.name} 在广场复活`;
       }
       continue;
     }
@@ -640,10 +681,7 @@ function tick(dt) {
           if (game.statue.hp <= 0) { game.statue.hp = 0; game.phase = 'defeat'; game.defeat = true; game.lastEvent = '雕像被摧毁，游戏失败'; }
         } else {
           target.hp -= m.damage;
-          if (target.hp <= 0) {
-            target.hp = 0; target.alive = false; target.respawn = RESPAWN_TIME;
-            game.lastEvent = `${target.name} 倒下了`;
-          }
+          if (target.hp <= 0) killPlayer(target, '被小怪击倒');
         }
       }
     }

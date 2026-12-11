@@ -1,0 +1,19 @@
+{
+  "playerConfig": {
+    "respawnSeconds": 5,
+    "respawnMapId": "plaza_safe_zone",
+    "respawnPos": { "x": 800, "y": 610 },
+    "maxLevel": 100
+  },
+  "expMobs": [
+    { "tier": 1, "id": "mob_gold_1", "name": "初级经济兵", "hp": 80, "exp": 10, "gold": 15, "respawnSec": 0.8, "maxCount": 5 },
+    { "tier": 2, "id": "mob_gold_2", "name": "精锐经济兵", "hp": 650, "exp": 40, "gold": 60, "respawnSec": 1.0, "maxCount": 5 },
+    { "tier": 3, "id": "mob_gold_3", "name": "统领经济兵", "hp": 4200, "exp": 150, "gold": 250, "respawnSec": 1.2, "maxCount": 4 }
+  ],
+  "levelCaps": [
+    { "capLevel": 10, "nextCap": 30, "reqType": "BOSS_AND_EQUIP", "reqTarget": "boss_trial_1", "bonusAllStats": 20 },
+    { "capLevel": 30, "nextCap": 50, "reqType": "QUEST", "reqTarget": "main_quest_ch1", "bonusAllStats": 60 },
+    { "capLevel": 50, "nextCap": 80, "reqType": "BOSS_AND_GOLD", "reqTarget": "boss_trial_2", "reqGold": 5000, "bonusAllStats": 150 },
+    { "capLevel": 80, "nextCap": 100, "reqType": "QUEST_AND_SET", "reqTarget": "main_quest_final", "bonusAllStats": 300 }
+  ]
+}

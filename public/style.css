@@ -113,3 +113,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14110d;color:#f4e7c5;
 #examBar button{padding:6px 10px;border:1px solid #8e6a34;border-radius:5px;background:#352510;color:#f0d59a;font-size:10px;cursor:pointer}
 #examBar button.hidden{display:none}
 
+
+#respawnMask{position:fixed;inset:0;z-index:38;background:#060403b8;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd77a;pointer-events:none}
+#respawnMask.hidden{display:none}
+#respawnMask b{font-size:64px;line-height:1;text-shadow:0 0 30px #b9852c}
+#respawnMask span{margin-top:8px;font-size:14px;color:#d8c39a}
+

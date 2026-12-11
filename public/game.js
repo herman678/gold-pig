@@ -80,6 +80,7 @@ function connect(name, email) {
     else if (msg.type === 'notice') showNotice(msg.text, msg.color);
     else if (msg.type === 'levelup') showNotice(`升级！Lv.${msg.level} ${msg.title} · 攻击 ${msg.attack} · 生命 ${msg.maxHp}`, '#f2c96b');
     else if (msg.type === 'rankup') showNotice(`晋升【${msg.name}】！解锁 ${msg.cap} 级上限 · 攻击 +${msg.attack} · 生命 +${msg.hp}`, '#ff9a3d');
+    else if (msg.type === 'exp_full') showNotice(`经验已满：${msg.level}级上限，需突破`, '#ffb84a');
   };
   ws.onclose = () => toast('连接断开，刷新重试');
 }
@@ -411,8 +412,15 @@ function updateUI() {
     document.getElementById('kills').textContent = me.killShop ? me.killShop.kills : 0;
     document.getElementById('level').textContent = me.level || 1;
     document.getElementById('levelTitle').textContent = me.levelTitle || '新兵';
-    const cap = me.levelCap || 15;
-    document.getElementById('xp').textContent = `${me.xp || 0}/${me.xpNeed || 0}` + (me.level >= cap ? ` · 上限${cap}` : '');
+    const cap = me.levelCap || 10;
+    document.getElementById('xp').textContent = me.capped
+      ? `MAX (需突破 ${cap}级)`
+      : `${me.xp || 0}/${me.xpNeed || 0}`;
+    const mask = document.getElementById('respawnMask');
+    if (!me.alive) {
+      mask.classList.remove('hidden');
+      document.getElementById('respawnCount').textContent = Math.max(0, Math.ceil(me.respawn || 0));
+    } else mask.classList.add('hidden');
     const examBar = document.getElementById('examBar');
     const examOn = state.phase === 'playing' && me.room === me.home && (me.canExam || me.examActive);
     examBar.classList.toggle('hidden', !examOn);
@@ -676,7 +684,7 @@ function draw() {
     }
     ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.fillText(pl.name,p.x,p.y-32);
     ctx.font='bold 10px system-ui'; ctx.fillStyle='#e8c77d';
-    ctx.fillText(`Lv.${pl.level || 1} ${pl.levelTitle || '哨官'}`, p.x, p.y-46);
+    ctx.fillText(`Lv.${pl.level || 1} ${pl.levelTitle || '新兵'}`, p.x, p.y-46);
     ctx.font='11px system-ui'; ctx.fillStyle='#ffe3a3'; ctx.fillText(Math.floor(pl.gold).toLocaleString()+' 金',p.x,p.y-18);
     ctx.fillStyle='#2a1410'; ctx.fillRect(p.x-20,p.y+12,40,4);
     ctx.fillStyle=pl.alive?'#7ee36b':'#ff5c3d'; ctx.fillRect(p.x-20,p.y+12,40*Math.max(0,pl.hp/pl.maxHp),4);
