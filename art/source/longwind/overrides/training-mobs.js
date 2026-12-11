@@ -13,6 +13,39 @@ const TIERS = {
 };
 let tier = 1;
 let barStyleDone = false;
+let floatStyleDone = false;
+
+function makeFloat() {
+  if (!floatStyleDone) {
+    floatStyleDone = true;
+    const s = document.createElement('style');
+    s.textContent = `
+      @keyframes goldFloatUp{0%{opacity:0;transform:translate(-50%,-50%) scale(.75)}18%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%) scale(1.08)}}
+      .goldfloat{position:fixed;left:0;top:0;z-index:17;pointer-events:none;color:#ffd76a;
+        font:800 16px/1 "Noto Serif SC",system-ui,serif;text-shadow:0 2px 4px #000,0 0 12px #d99a32;
+        animation:goldFloatUp .95s ease-out forwards;white-space:nowrap}
+      .goldfloat b{color:#fff0b8;margin-left:2px}
+    `;
+    document.head.appendChild(s);
+  }
+  const el = document.createElement('div');
+  el.className = 'goldfloat';
+  return el;
+}
+
+function popGold(game, e, amount) {
+  const cam = game.app?.camera;
+  if (!cam) return;
+  const v = new THREE.Vector3(e.pos.x, e.pos.y + 2.15, e.pos.z).project(cam);
+  if (v.z < -1 || v.z > 1) return;
+  const el = makeFloat();
+  el.innerHTML = `金币 <b>+${amount}</b>`;
+  el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth + (Math.random() - 0.5) * 18}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
 
 function makeHpBar() {
   if (!barStyleDone) {
@@ -37,13 +70,15 @@ function makeHpBar() {
 export async function spawnTrainingMobs(game) {
   if (!game || game.__trainingMobs) return;
   game.__trainingMobs = true;
+  window.__trainingGoldBonus ??= 0;
   const rewards = new Map();
   const list = [];
   const gold = 0xc79a36;
 
   function tune(e, cfg) {
     e.hp = e.maxHp = cfg.hp;
-    e.__gold = cfg.gold;
+    e.__baseGold = cfg.gold;
+    e.__gold = Math.max(1, Math.round(cfg.gold * (1 + (Number(window.__trainingGoldBonus) || 0))));
     e.__dmg = cfg.dmg;
     e.__anchor = { x: e.pos.x, z: e.pos.z };
     e.holdUntil = 1e9;
@@ -80,10 +115,14 @@ export async function spawnTrainingMobs(game) {
   // 死亡结算：直接加金币，并定时原地复活继续刷
   bus.on('enemy:death', ({ id }) => {
     const e = list.find((x) => x.id === id);
-    if (!e || !e.__gold) return;
-    const total = (window.__trainingGold || 0) + e.__gold;
+    if (!e || !e.__baseGold) return;
+    // 单只收益 × 经济加成；飘字显示最终值
+    const amount = Math.max(1, Math.round(e.__baseGold * (1 + (Number(window.__trainingGoldBonus) || 0))));
+    e.__gold = amount;
+    const total = (window.__trainingGold || 0) + amount;
     window.__trainingGold = total;
-    dispatchEvent(new CustomEvent('training:gold', { detail: { amount: e.__gold, total } }));
+    popGold(game, e, amount);
+    dispatchEvent(new CustomEvent('training:gold', { detail: { amount, total } }));
     if (!e.__respawnTimer) {
       e.__respawnTimer = setTimeout(() => {
         e.__respawnTimer = 0;
