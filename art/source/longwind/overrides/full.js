@@ -124,4 +124,7 @@ export default async function (app) {
   await load('level', '../levels/runtime.js', 'createLevelRuntime', app, { env, level: LEVEL });
   app.progress(1, '');
   await app.ready();
+  if (game && LEVEL.id === 'training') {
+    setTimeout(() => import('../game/training-mobs.js').then((m) => m.spawnTrainingMobs(game)), 800);
+  }
 }
