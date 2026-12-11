@@ -38,6 +38,12 @@ function makeFloat() {
       .npcPrompt{position:fixed;left:50%;bottom:104px;z-index:9999;transform:translateX(-50%);
         background:#120d08ee;border:1px solid #8e6a34;border-radius:6px;padding:6px 14px;color:#ffd77a;
         font:12px "Noto Serif SC",system-ui,serif;pointer-events:none;box-shadow:0 4px 16px #000a;display:none}
+      .portaltag{position:fixed;z-index:9999;width:64px;height:64px;transform:translate(-50%,-50%);border-radius:50%;
+        border:2px solid #ffd77a;background:#2a1b08d9;color:#ffe9b0;font:700 13px "Noto Serif SC",serif;
+        display:none;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;
+        box-shadow:0 0 22px #ffc84a99,0 0 6px #fff3c0 inset;text-shadow:0 1px 4px #000;animation:portalPulse 1.4s ease-in-out infinite}
+      .portaltag:hover{background:#5a3a10e8;box-shadow:0 0 34px #ffd15aee}
+      @keyframes portalPulse{0%,100%{box-shadow:0 0 16px #ffc84a88}50%{box-shadow:0 0 32px #ffe08add,0 0 8px #fff3c0 inset}}
     `;
     document.head.appendChild(s);
   }
@@ -176,6 +182,16 @@ export async function spawnTrainingMobs(game) {
   const npcPrompt = document.createElement('div');
   npcPrompt.className = 'npcPrompt';
   document.body.appendChild(npcPrompt);
+  const portalTag = document.createElement('div');
+  portalTag.className = 'portaltag';
+  portalTag.textContent = '回城';
+  document.body.appendChild(portalTag);
+  portalTag.onclick = () => {
+    const q = new URLSearchParams(location.search);
+    q.set('level', 'home');
+    q.delete('wave');
+    location.href = `${location.pathname}?${q.toString()}`;
+  };
 
   let nearNpc = null;
   function openNpc(npc) { if (npc?.panel) window.__trainingOpen?.(npc.panel); }
@@ -332,6 +348,15 @@ export async function spawnTrainingMobs(game) {
           tag.style.display = 'block';
           tag.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
           tag.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+        }
+        const tp = game.app?.trainingPortal;
+        if (tp) {
+          v.set(tp.x, 0.75, tp.z).project(cam);
+          if (v.z >= -1 && v.z <= 1) {
+            portalTag.style.display = 'flex';
+            portalTag.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+            portalTag.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+          } else portalTag.style.display = 'none';
         }
       }
       // 近身自动攻击：不用鼠标点，靠近就自动出刀

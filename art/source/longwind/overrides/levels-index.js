@@ -12,8 +12,9 @@ import steppe from './steppe.js';
 import bamboo from './bamboo.js';
 import town from './town.js';
 import training from './training.js';
+import home from './home.js';
 
-export const LEVELS = { steppe, bamboo, town, training };
+export const LEVELS = { steppe, bamboo, town, training, home };
 export const LEVEL_ORDER = ['steppe', 'bamboo', 'town'];
 
 export function levelIdFromEnv() {

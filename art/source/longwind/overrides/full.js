@@ -32,7 +32,7 @@ export default async function (app) {
   const { LEVEL } = await import('../levels/index.js');
   const { LAYOUT } = await import('../world/layout.js');
   const BI = LAYOUT.biome, EV = LEVEL.env ?? {};
-  if (LEVEL.id === 'training') { p.set('nointro', '1'); p.set('state', 'explore'); }
+  if (LEVEL.id === 'training' || LEVEL.id === 'home') { p.set('nointro', '1'); p.set('state', 'explore'); }
   app.level = LEVEL;
 
   // townsfolk bodies build in the workers while the world loads (world/citizens.js)
@@ -129,5 +129,9 @@ export default async function (app) {
     game.__trainingAutoOnly = true;
     setTimeout(() => import('../game/training-mobs.js').then((m) => m.spawnTrainingMobs(game)), 800);
     setTimeout(() => import('../game/training-exam.js').then((m) => m.setupTrainingExam(app, game)), 1400);
+  }
+  if (game && LEVEL.id === 'home') {
+    game.__trainingAutoOnly = true;
+    setTimeout(() => import('../game/home-hud.js').then((m) => m.setupHome(app, game)), 500);
   }
 }
