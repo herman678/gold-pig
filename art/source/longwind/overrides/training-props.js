@@ -52,7 +52,7 @@ export async function createTrainingProps(app) {
       add(new THREE.ConeGeometry(0.055, 0.25, 6), mMetal, sx, 2.15, 0, g);
       add(new THREE.BoxGeometry(0.06, 0.28, 0.06), mRed, sx, 1.72, 0.04, g);
     }
-    root.add(g); app.world.colliders?.push({ x, z, r: 1.1 });
+    root.add(g);
   }
   rack(-8.2, -4.2, Math.PI / 2);
   rack(8.2, -4.2, -Math.PI / 2);
@@ -67,7 +67,7 @@ export async function createTrainingProps(app) {
     add(new THREE.BoxGeometry(0.7, 0.1, 0.12), mLeather, 0, 0.95, 0, g);
     add(new THREE.SphereGeometry(0.18, 10, 8), mLinen, 0, 1.62, 0, g);
     for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), mWood, 0, 0.8 + i * 0.3, 0.3, g);
-    root.add(g); app.world.colliders?.push({ x, z, r: 0.55 });
+    root.add(g);
   }
   dummy(-6.0, -1.5, 0.3);
   dummy(0, -6.0, 0);
@@ -81,7 +81,6 @@ export async function createTrainingProps(app) {
   add(new THREE.CylinderGeometry(0.42, 0.48, 0.1, 12), mStone, bx, by + 0.51, bz, root);
   for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.015, 0.018, 0.55, 6), mWood, bx - 0.12 + i * 0.12, by + 0.8, bz, root);
   const smoke = new THREE.PointLight(0xff8a3c, 1.4, 5, 2); smoke.position.set(bx, by + 1.1, bz); root.add(smoke);
-  app.world.colliders?.push({ x: bx, z: bz, r: 0.75 });
 
   // ---------------- 沙袋架
   const sx = 6.2, sz = 5.2, sy = y0(sx, sz);
@@ -92,8 +91,6 @@ export async function createTrainingProps(app) {
     add(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), mLeather, sx + dx, sy + 2.05, sz, root);
     add(new THREE.CylinderGeometry(0.16, 0.2, 0.65, 10), mLinen, sx + dx, sy + 1.4, sz, root);
   }
-  app.world.colliders?.push({ x: sx, z: sz, r: 1.0 });
-
   app.scene.add(root);
 
   // ---------------- 正堂牌匾：镇武馆
