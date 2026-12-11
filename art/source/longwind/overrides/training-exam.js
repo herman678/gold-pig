@@ -1,5 +1,6 @@
 // 练功房 UI：书童（6 页 48 本原版读书）、赌狗（原版杀敌抽奖）、考官、饷银等级。
 import { TRAINING_DATA } from './training-data.js';
+import { bus } from '../core/bus.js';
 
 const BOOK_PAGES = TRAINING_DATA.BOOK_PAGES;
 const KS = TRAINING_DATA.KILLSHOP;
@@ -82,6 +83,10 @@ export function setupTrainingExam(app, game) {
   #trainModal .bookcard.locked{opacity:.35;cursor:default}
   #trainModal .bookcard.study{border-color:#8b6a35;background:#24170d;justify-content:center;text-align:center}
   #trainModal .bookcard.study .bn{color:#ffd77a;font-size:11px}
+  #trainRespawn{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:99999;pointer-events:none;
+    color:#ffd77a;font:700 22px "Noto Serif SC",system-ui,serif;text-shadow:0 3px 10px #000,0 0 20px #b9852c;
+    background:#100b07e8;border:1px solid #8b6a35;border-radius:8px;padding:12px 22px;display:none;text-align:center}
+  #trainRespawn small{display:block;font-size:11px;color:#a9977c;font-weight:400;margin-top:4px}
   `;
   document.head.appendChild(style);
 
@@ -110,6 +115,22 @@ export function setupTrainingExam(app, game) {
   modal.className = 'hidden';
   modal.innerHTML = '<div class="box"><button class="close">×</button><h2 id="mTitle"></h2><div class="msub" id="mSub"></div><div id="mBody"></div><div class="mmsg" id="mMsg"></div></div>';
   document.body.appendChild(modal);
+
+  const respawnEl = document.createElement('div');
+  respawnEl.id = 'trainRespawn';
+  document.body.appendChild(respawnEl);
+  let respawnT = 0;
+  let respawnAt = null;
+
+  // 训练房死亡：不走 Long Wind 的失败运镜/迷雾/重开，原地倒计时复活
+  if (game.director) game.director.onPlayerDeath = () => {};
+  bus.on('player:death', () => {
+    if (respawnT > 0) return;
+    respawnAt = { x: game.player.pos.x, z: game.player.pos.z, yaw: game.player.yaw };
+    respawnT = 5;
+    respawnEl.style.display = 'block';
+    respawnEl.innerHTML = `复活倒计时 <b>5</b><small>原地复活 · 不进入过场</small>`;
+  });
 
   const uiMsg = ui.querySelector('#trainMsg');
   const bossBar = ui.querySelector('#trainBossBar');
@@ -402,7 +423,18 @@ export function setupTrainingExam(app, game) {
   }, true);
 
   app.add({
-    update() {
+    update(dt) {
+      if (respawnT > 0) {
+        respawnT = Math.max(0, respawnT - dt);
+        respawnEl.innerHTML = `复活倒计时 <b>${Math.ceil(respawnT)}</b><small>原地复活 · 不进入过场</small>`;
+        if (respawnT <= 0) {
+          respawnEl.style.display = 'none';
+          const p = game.player;
+          if (respawnAt) p.place(respawnAt.x, respawnAt.z, respawnAt.yaw);
+          p.revive();
+          respawnAt = null;
+        }
+      }
       if (!exam?.active) return;
       const b = exam.boss;
       const alive = b && b.alive && b.active;
