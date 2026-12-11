@@ -29,7 +29,8 @@ export default {
       canal: { x: 400, width: 2, depth: 0.2 },
       bridge: { x: 400, span: 2, rise: 0 },
       stage: { x: 0, z: -14.2, yaw: 0 },
-      paifang: [{ x: -16, z: 0, yaw: Math.PI / 2 }, { x: 16, z: 0, yaw: Math.PI / 2 }]
+      paifang: [{ x: -16, z: 0, yaw: Math.PI / 2 }, { x: 16, z: 0, yaw: Math.PI / 2 }],
+      noStageStrings: true
     }
   },
   terrain: { swell: 0.2, undul: 0.12, hummock: 0.02, knollH: 0, knollR: 24, sunRidge: 0, rim: 36, siteFlatten: 1 },

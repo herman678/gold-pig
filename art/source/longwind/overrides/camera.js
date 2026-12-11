@@ -102,9 +102,9 @@ export class CombatCamera {
       const P = this.app.params;
       const num = (k, d) => (P.get(k) === null ? d : Number(P.get(k)));
       const f = this.cam;
-      f.position.set(num('fx', 0), num('fy', 16), num('fz', 12));
-      f.lookAt(num('tx', 0), num('ty', 1.2), num('tz', 0));
-      f.fov = num('fov', 42); f.updateProjectionMatrix();
+      f.position.set(num('fx', 0), num('fy', 6), num('fz', 9));
+      f.lookAt(num('tx', 0), num('ty', 1.2), num('tz', -2));
+      f.fov = num('fov', 50); f.updateProjectionMatrix();
       f.updateMatrixWorld();
       return;
     }
