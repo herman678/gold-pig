@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>李旺 · 赌狗</title>
 <link rel="icon" href="data:,">
 <meta name="description" content="A lone swordsman on a golden-hour grassland. Real-time three.js.">
@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #0c0d0b; --ink: #e8d3ad; --vermilion: #b8322a; color-scheme: dark; }
-  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; position: fixed; inset: 0; width: 100%; touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%; user-select: none; -webkit-user-select: none; }
   canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; outline: none; }
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 1; font-family: 'Noto Serif SC', serif; color: var(--ink); }
   /* loader: a single brush stroke sweeps across as the grassland is built */
