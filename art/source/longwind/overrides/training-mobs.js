@@ -78,6 +78,7 @@ export async function spawnTrainingMobs(game) {
   function tune(e, cfg) {
     e.hp = e.maxHp = cfg.hp;
     e.__baseGold = cfg.gold;
+    e.__economy = true;
     e.__gold = Math.max(1, Math.round(cfg.gold * (1 + (Number(window.__trainingGoldBonus) || 0))));
     e.__dmg = cfg.dmg;
     e.__anchor = { x: e.pos.x, z: e.pos.z };
@@ -156,7 +157,7 @@ export async function spawnTrainingMobs(game) {
       if (!e.active || !e.alive) continue;
       e.chest(hitP);
       game.combat.playerHits(P, e, hitP, 'torso', {
-        damage: 20, posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false
+        damage: 20, posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false, economy: true
       });
     }
   }

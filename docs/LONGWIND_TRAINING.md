@@ -20,7 +20,7 @@
 - `src/game/game.js`：单位碰撞恢复（单位之间会互相挤开），边界/静态碰撞正常
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v15.patch`
+- Patch：`art/source/longwind/training-room-v16.patch`
 - 截图：`docs/screenshots/longwind-training-v15.png`
 
 ## 启动
@@ -39,7 +39,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 
 训练房自动跳过标题与开场镜头，直接进入。
 
-## 饷银怪说明\n\n金币怪挤成一坨；一次自动出刀对当前所有存活金币怪造成 20 点 AOE，5 只或 8 只都同时命中。\n\n金币怪死亡后 0.5 秒原地复活。\n\n金币怪死亡时头顶飘「金币 +N」，N 是单只收益并按经济加成计算（`window.__trainingGoldBonus`）。\n\n固定镜头朝向 -z，W 现在直线向正堂移动。\n\n原版 1 级金币怪 80 HP / 初始 20 攻击 = 4 刀，不是一刀秒；服务端注释里的“1刀清”是错的。
+## 饷银怪说明\n\n金币怪挤成一坨；一次自动出刀对当前所有存活金币怪造成 20 点 AOE，5 只或 8 只都同时命中。\n\n金币怪死亡后 0.5 秒原地复活。\n\n经济怪命中/死亡不触发震屏、顿帧、击杀运镜，避免打击感变成卡顿。\n\n金币怪死亡时头顶飘「金币 +N」，N 是单只收益并按经济加成计算（`window.__trainingGoldBonus`）。\n\n固定镜头朝向 -z，W 现在直线向正堂移动。\n\n原版 1 级金币怪 80 HP / 初始 20 攻击 = 4 刀，不是一刀秒；服务端注释里的“1刀清”是错的。
 
 保留 Long Wind 人形 bandit 模型染金，不换金币模型。  
 经济怪行为：5 只集中站桩、不走位、不追人；死亡直接加金币；靠近会受到持续伤害。
@@ -76,6 +76,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 
