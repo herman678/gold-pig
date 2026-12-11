@@ -1,5 +1,6 @@
 // 练功房 UI：书童（6 页 48 本原版读书）、赌狗（原版杀敌抽奖）、考官、饷银等级。
 import { TRAINING_DATA } from './training-data.js';
+import { GAMBLE_PAGE1 } from './gamble-config.js';
 import { bus } from '../core/bus.js';
 
 const BOOK_PAGES = TRAINING_DATA.BOOK_PAGES;
@@ -22,10 +23,11 @@ export function setupTrainingExam(app, game) {
   let bookPage = 1;
   let currentPanel = null;
   const learned = new Set();
+  const gambleButtons = GAMBLE_PAGE1.buttons.map((b) => ({
+    ...b, attemptCount: 0, completed: false
+  }));
   const killState = {
     kills: 0,
-    luckyUsed: false,
-    collected: KS.PAGE1.map(() => false),
     bonuses: { gold: 0, kill: 0, crit: 0 },
     extras: { attack: 0, speed: 0 }
   };
@@ -87,6 +89,12 @@ export function setupTrainingExam(app, game) {
     color:#ffd77a;font:700 22px "Noto Serif SC",system-ui,serif;text-shadow:0 3px 10px #000,0 0 20px #b9852c;
     background:#100b07e8;border:1px solid #8b6a35;border-radius:8px;padding:12px 22px;display:none;text-align:center}
   #trainRespawn small{display:block;font-size:11px;color:#a9977c;font-weight:400;margin-top:4px}
+  #oneShotBanner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);z-index:100000;pointer-events:none;
+    color:#ffe08a;font:800 22px "Noto Serif SC",system-ui,serif;text-align:center;white-space:nowrap;
+    background:linear-gradient(90deg,#3a2408ee,#7a4a12ee,#3a2408ee);border:2px solid #ffd15a;border-radius:10px;
+    padding:14px 26px;box-shadow:0 0 40px #ffb52a99;opacity:0;transition:opacity .18s,transform .18s}
+  #oneShotBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #oneShotBanner small{display:block;font-size:12px;color:#ffe9b0;margin-top:5px;font-weight:500}
   `;
   document.head.appendChild(style);
 
@@ -115,6 +123,11 @@ export function setupTrainingExam(app, game) {
   modal.className = 'hidden';
   modal.innerHTML = '<div class="box"><button class="close">×</button><h2 id="mTitle"></h2><div class="msub" id="mSub"></div><div id="mBody"></div><div class="mmsg" id="mMsg"></div></div>';
   document.body.appendChild(modal);
+
+  const oneShotBanner = document.createElement('div');
+  oneShotBanner.id = 'oneShotBanner';
+  document.body.appendChild(oneShotBanner);
+  let oneShotTimer = 0;
 
   const respawnEl = document.createElement('div');
   respawnEl.id = 'trainRespawn';
@@ -146,6 +159,8 @@ export function setupTrainingExam(app, game) {
   window.__trainingGold = Number(window.__trainingGold) || 0;
   window.__trainingKills = Number(window.__trainingKills) || 0;
   window.__trainingGoldBonus = Number(window.__trainingGoldBonus) || 0;
+  window.__trainingKillGoldBonus = Number(window.__trainingKillGoldBonus) || 0;
+  window.__trainingExpRateBonus = Number(window.__trainingExpRateBonus) || 0;
   window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
   window.__trainingSpeedBonus = Number(window.__trainingSpeedBonus) || 0;
 
@@ -243,36 +258,33 @@ export function setupTrainingExam(app, game) {
     if (effect.speed) killState.extras.speed = Math.round((killState.extras.speed + effect.speed) * 100) / 100;
     syncStats();
   }
+  function allCompleted() { return gambleButtons.every((b) => b.completed); }
   function openGamble(page = gamblePage) {
     currentPanel = 'gamble';
-    // 第一页集齐后自动进入高级页，不显示页数/翻页
-    if (page === 1 && killState.collected.every(Boolean)) page = 2;
+    if (page === 1 && allCompleted()) page = 2;
+    if (page === 2 && !allCompleted()) page = 1;
     gamblePage = page;
-    const page2 = killState.collected.every(Boolean);
-    if (!page2) page = 1;
-    openModal('赌狗', page === 1 ? '杀敌抽奖' : '高级抽奖');
-    const cost = page === 1 ? KS.ROLL_COST : KS.HIGH_COST;
+    openModal('赌狗', page === 1 ? '杀敌兑换' : '高级抽奖');
+    const cost = page === 1 ? GAMBLE_PAGE1.costKills : KS.HIGH_COST;
     let html = `<div class="note" style="text-align:center">杀敌 ${window.__trainingKills} · 每次 ${cost} 杀敌</div><div class="bookgrid">`;
     if (page === 1) {
-      KS.PAGE1.forEach((e, i) => {
-        if (killState.collected[i]) return;
-        html += `<button class="bookcard" data-draw="1"><span class="bn">${e.name}</span><span class="bs">${e.desc}</span></button>`;
+      gambleButtons.forEach((b, i) => {
+        html += `<button class="bookcard ${b.completed ? 'done' : ''}" data-btn="${i}" ${b.completed ? 'disabled' : ''}><span class="bn">${b.name}</span><span class="bs">${b.grandPrize.desc}<br>${b.completed ? 'COMPLETED' : `已抽 ${b.attemptCount} 次 · 14%`}</span></button>`;
       });
-      const left = killState.collected.filter((x) => !x).length;
-      html += `<button class="bookcard study" id="drawAll"><span class="bn">一键抽奖</span><span class="bs">本页剩余 ${left} 张</span></button>`;
+      const done = gambleButtons.filter((b) => b.completed).length;
+      html += `<div class="bookcard study"><span class="bn">已收集</span><span class="bs">${done} / 8${done === 8 ? ' · 已解锁第二页' : ''}</span></div>`;
     } else {
       KS.PAGE2.forEach((e) => {
-        html += `<button class="bookcard" data-draw="2"><span class="bn">${e.name}</span><span class="bs">${e.desc}</span></button>`;
+        html += `<button class="bookcard" data-high="1"><span class="bn">${e.name}</span><span class="bs">${e.desc}</span></button>`;
       });
-      html += `<button class="bookcard study" id="drawAll"><span class="bn">一键抽奖</span><span class="bs">60 杀敌/次</span></button>`;
+      html += `<button class="bookcard study" id="drawAllHigh"><span class="bn">一键抽奖</span><span class="bs">60 杀敌/次</span></button>`;
     }
     html += '</div>';
-    if (page === 1) html += `<button class="bigbtn alt" id="luckyBtn" ${killState.luckyUsed ? 'disabled' : ''}>一发入魂 · 免费 1 次${killState.luckyUsed ? '（已用）' : ''}</button>`;
     mBody.innerHTML = html;
-    mBody.querySelectorAll('[data-draw]').forEach((b) => b.onclick = () => drawOnce(Number(b.dataset.draw)));
-    mBody.querySelector('#drawAll').onclick = () => drawAll(page);
-    const luckyBtn = mBody.querySelector('#luckyBtn');
-    if (luckyBtn) luckyBtn.onclick = luckyRoll;
+    mBody.querySelectorAll('[data-btn]').forEach((el) => el.onclick = () => drawButton(Number(el.dataset.btn)));
+    mBody.querySelectorAll('[data-high]').forEach((el) => el.onclick = () => drawHigh());
+    const allHigh = mBody.querySelector('#drawAllHigh');
+    if (allHigh) allHigh.onclick = () => drawAllHigh();
   }
   function weighted(items) {
     const total = items.reduce((s, x) => s + x.weight, 0);
@@ -280,64 +292,95 @@ export function setupTrainingExam(app, game) {
     for (const it of items) { r -= it.weight; if (r < 0) return it; }
     return items[items.length - 1];
   }
-  function drawOnce(page) {
-    if (page === 1) {
-      if (window.__trainingKills < KS.ROLL_COST) { mMsg.textContent = '杀敌不足，需要 20'; return null; }
-      if (killState.collected.every(Boolean)) { openGamble(2); return null; }
-      window.__trainingKills -= KS.ROLL_COST;
-      const missing = KS.PAGE1.map((e, i) => ({ ...e, i })).filter(({ i }) => !killState.collected[i]);
-      const pick = weighted(missing);
-      killState.collected[pick.i] = true;
-      applyKillEffect(pick.effect);
-      openGamble(1);
-      mMsg.textContent = `${pick.name}：${pick.desc}`;
-      return pick;
-    }
-    if (window.__trainingKills < KS.HIGH_COST) { mMsg.textContent = '杀敌不足，需要 60'; return null; }
-    window.__trainingKills -= KS.HIGH_COST;
-    const pick = weighted(KS.PAGE2);
-    applyKillEffect(pick.effect);
-    openGamble(2);
-    mMsg.textContent = `${pick.jackpot ? '大奖！' : ''}${pick.name}：${pick.desc}`;
-    return pick;
+  function showOneShot() {
+    oneShotBanner.innerHTML = `【一发入魂！】<small>免除消耗并重奖 +${GAMBLE_PAGE1.oneShotBonusKills} 杀敌数！</small>`;
+    oneShotBanner.classList.add('show');
+    clearTimeout(oneShotTimer);
+    oneShotTimer = setTimeout(() => oneShotBanner.classList.remove('show'), 1800);
   }
-  function drawAll(page) {
-    let count = 0;
-    if (page === 1) {
-      while (window.__trainingKills >= KS.ROLL_COST && !killState.collected.every(Boolean)) {
-        window.__trainingKills -= KS.ROLL_COST;
-        const missing = KS.PAGE1.map((e, i) => ({ ...e, i })).filter(({ i }) => !killState.collected[i]);
-        if (!missing.length) break;
-        const pick = weighted(missing);
-        killState.collected[pick.i] = true;
-        applyKillEffect(pick.effect);
-        count++;
+  function applyPrize(prize) {
+    if (!prize) return;
+    if (prize.type === 'STAT') {
+      const k = prize.key, v = prize.value;
+      if (k === 'attack') killState.extras.attack += v;
+      else if (k === 'killGoldBonus') window.__trainingKillGoldBonus = (window.__trainingKillGoldBonus || 0) + v;
+      else if (k === 'expRateBonus') window.__trainingExpRateBonus = (window.__trainingExpRateBonus || 0) + v;
+      else if (k === 'attackSpeed') killState.extras.speed += v;
+      else if (k === 'maxHp') { window.__trainingMaxHpBonus = (window.__trainingMaxHpBonus || 0) + v; game.player.maxHp += v; game.player.hp += v; }
+      else if (k === 'allStats') {
+        killState.extras.attack += v;
+        window.__trainingMaxHpBonus = (window.__trainingMaxHpBonus || 0) + v;
+        game.player.maxHp += v; game.player.hp += v;
+      } else window['__training_' + k] = (window['__training_' + k] || 0) + v;
+    } else if (prize.type === 'MULTI_STAT') {
+      for (const [k, v] of Object.entries(prize.stats || {})) {
+        if (k === 'attackSpeed') killState.extras.speed += v;
+        else if (k === 'maxHp') { window.__trainingMaxHpBonus = (window.__trainingMaxHpBonus || 0) + v; game.player.maxHp += v; game.player.hp += v; }
+        else window['__training_' + k] = (window['__training_' + k] || 0) + v;
       }
+    } else if (prize.type === 'RESOURCE') {
+      if (prize.key === 'gold') setGold(window.__trainingGold + prize.value);
+      else if (prize.key === 'exp') window.__trainingExp = (window.__trainingExp || 0) + prize.value;
     } else {
-      while (window.__trainingKills >= KS.HIGH_COST) {
-        window.__trainingKills -= KS.HIGH_COST;
-        applyKillEffect(weighted(KS.PAGE2));
-        count++;
-        if (count >= 20) break;
-      }
+      window['__training_' + (prize.type || 'item')] = (window['__training_' + (prize.type || 'item')] || 0) + (prize.value || 1);
     }
     syncStats();
-    if (page === 1 && killState.collected.every(Boolean)) openGamble(2);
-    else openGamble(page);
+  }
+  function drawButton(index) {
+    const b = gambleButtons[index];
+    if (!b || b.completed) return;
+    if (window.__trainingKills < GAMBLE_PAGE1.costKills) { mMsg.textContent = `杀敌不足，需要 ${GAMBLE_PAGE1.costKills}`; return; }
+    const isWin = Math.random() < b.winRate;
+    const first = b.attemptCount === 0;
+    let lastMessage = '';
+    if (isWin && first) {
+      window.__trainingKills += GAMBLE_PAGE1.oneShotBonusKills;
+      b.completed = true;
+      applyPrize(b.grandPrize);
+      showOneShot();
+      lastMessage = `【一发入魂】${b.name}：${b.grandPrize.desc}，额外 +${GAMBLE_PAGE1.oneShotBonusKills} 杀敌`;
+    } else if (isWin) {
+      window.__trainingKills -= GAMBLE_PAGE1.costKills;
+      b.completed = true;
+      applyPrize(b.grandPrize);
+      lastMessage = `命中大奖：${b.name} · ${b.grandPrize.desc}`;
+    } else {
+      window.__trainingKills -= GAMBLE_PAGE1.costKills;
+      b.attemptCount += 1;
+      applyPrize(b.consolationPrize);
+      lastMessage = `未中奖：${b.consolationPrize.desc}`;
+    }
+    syncStats();
+    if (allCompleted()) {
+      lastMessage += ' · 已集齐 8 个按钮，解锁第二页';
+      setTimeout(() => { openGamble(2); mMsg.textContent = lastMessage; }, 650);
+    } else {
+      openGamble(1);
+      mMsg.textContent = lastMessage;
+    }
+  }
+  function drawHigh() {
+    if (!allCompleted()) { mMsg.textContent = '第一页未集齐'; return; }
+    if (window.__trainingKills < KS.HIGH_COST) { mMsg.textContent = '杀敌不足，需要 60'; return; }
+    window.__trainingKills -= KS.HIGH_COST;
+    const pick = weighted(KS.PAGE2);
+    if (pick.effect) applyKillEffect(pick.effect);
+    openGamble(2);
+    mMsg.textContent = `${pick.jackpot ? '大奖！' : ''}${pick.name}：${pick.desc}`;
+  }
+  function drawAllHigh() {
+    let count = 0;
+    while (window.__trainingKills >= KS.HIGH_COST) {
+      window.__trainingKills -= KS.HIGH_COST;
+      const pick = weighted(KS.PAGE2);
+      if (pick.effect) applyKillEffect(pick.effect);
+      count++;
+      if (count >= 20) break;
+    }
+    syncStats();
+    openGamble(2);
     mMsg.textContent = count ? `一键抽奖 ${count} 次` : '杀敌不足';
   }
-  function luckyRoll() {
-    if (killState.luckyUsed) { mMsg.textContent = '一发入魂已经用过了'; return; }
-    killState.luckyUsed = true;
-    if (Math.random() > KS.LUCKY_CHANCE) { openGamble(1); mMsg.textContent = '一发入魂未触发'; return; }
-    const pick = weighted(KS.PAGE1.map((e, i) => ({ ...e, i })));
-    killState.collected[pick.i] = true;
-    applyKillEffect(pick.effect);
-    openGamble(1);
-    mMsg.textContent = `一发入魂：${pick.name} · ${pick.desc}`;
-  }
-
-
   function openSilver() {
     currentPanel = 'silver';
     openModal('饷银', '选择饷银等级');

@@ -203,7 +203,7 @@ export async function spawnTrainingMobs(game) {
     const e = list.find((x) => x.id === id);
     if (!e || !e.__baseGold) return;
     // 单只收益 × 经济加成；飘字显示最终值
-    const amount = Math.max(1, Math.round(e.__baseGold * (1 + (Number(window.__trainingGoldBonus) || 0))));
+    const amount = Math.max(1, Math.round(e.__baseGold * (1 + (Number(window.__trainingGoldBonus) || 0)) + (Number(window.__trainingKillGoldBonus) || 0)));
     e.__gold = amount;
     const total = (window.__trainingGold || 0) + amount;
     window.__trainingGold = total;
@@ -311,7 +311,8 @@ export async function spawnTrainingMobs(game) {
         }
       }
       // 近身自动攻击：不用鼠标点，靠近就自动出刀
-      if (atkTick >= 0.62) {
+      const atkInterval = 0.62 / Math.max(0.45, 1 + (Number(window.__trainingSpeedBonus) || 0) * 2);
+      if (atkTick >= atkInterval) {
         atkTick = 0;
         let near = null, best = 3.2 * 3.2;
         for (const e of list) {
