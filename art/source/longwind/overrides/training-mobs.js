@@ -1,16 +1,38 @@
 // 练功房 5 只饷银怪：Long Wind 人形 bandit 染金，集中站桩，不追人。
-// 经济怪：死亡直接掉金币；单位间不碰撞（game._separate 已关闭）。
+// 经济怪：死亡直接掉金币；单位碰撞正常，头顶固定血条。
+import * as THREE from 'three';
 import { bus } from '../core/bus.js';
 
 const SPOTS = [
   [-1.25, -4.6], [0, -5.35], [1.25, -4.6], [-0.6, -6.45], [0.6, -6.45]
 ];
 const TIERS = {
-  1: { hp: 260, gold: 20, dmg: 6 },
-  2: { hp: 520, gold: 45, dmg: 9 },
-  3: { hp: 900, gold: 90, dmg: 13 }
+  1: { hp: 260, gold: 20, dmg: 1 },
+  2: { hp: 520, gold: 45, dmg: 2 },
+  3: { hp: 900, gold: 90, dmg: 3 }
 };
 let tier = 1;
+let barStyleDone = false;
+
+function makeHpBar() {
+  if (!barStyleDone) {
+    barStyleDone = true;
+    const s = document.createElement('style');
+    s.textContent = `
+      .mobhp{position:fixed;left:0;top:0;width:56px;height:6px;z-index:16;pointer-events:none;
+        transform:translate(-50%,-50%);background:#160a08e8;border:1px solid #5d2a1e;border-radius:3px;
+        box-shadow:0 1px 3px #000a;display:none}
+      .mobhp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#a93424,#e05a35);border-radius:2px}
+    `;
+    document.head.appendChild(s);
+  }
+  const el = document.createElement('div');
+  el.className = 'mobhp';
+  el.innerHTML = '<i></i>';
+  document.body.appendChild(el);
+  return el;
+}
+
 
 export async function spawnTrainingMobs(game) {
   if (!game || game.__trainingMobs) return;
@@ -48,6 +70,8 @@ export async function spawnTrainingMobs(game) {
     });
     rewards.set(e.id, i);
     list.push(e);
+    e.__bar = makeHpBar();
+    e.__barFill = e.__bar.firstElementChild;
     // 分开一帧刷新，确保每次都占用不同池单位
     await new Promise((r) => setTimeout(r, 80));
   }
@@ -71,6 +95,7 @@ export async function spawnTrainingMobs(game) {
   // 站桩输出：玩家靠近金币堆时持续掉血
   let tick = 0;
   let atkTick = 0;
+  const v = new THREE.Vector3();
   game.app.add({
     update(dt) {
       tick += dt;
@@ -78,11 +103,20 @@ export async function spawnTrainingMobs(game) {
       const P = game.player;
       if (!P || !P.alive) return;
 
-      // 经济怪站桩：受击/击退后也拉回原位，绝不走位
-      for (const e of list) {
-        if (!e.active || !e.alive || !e.__anchor) continue;
-        e.pos.x = e.__anchor.x; e.pos.z = e.__anchor.z;
-        if (e.vel) { e.vel.x = 0; e.vel.z = 0; }
+      // 头顶固定血条
+      const cam = game.app.camera;
+      if (cam && v) {
+        for (const e of list) {
+          const bar = e.__bar;
+          if (!bar) continue;
+          if (!e.active || !e.alive) { bar.style.display = 'none'; continue; }
+          v.set(e.pos.x, e.pos.y + 2.05, e.pos.z).project(cam);
+          if (v.z < -1 || v.z > 1) { bar.style.display = 'none'; continue; }
+          bar.style.display = 'block';
+          bar.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+          bar.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+          e.__barFill.style.width = `${Math.max(0, Math.min(1, e.hp / e.maxHp)) * 100}%`;
+        }
       }
       // 近身自动攻击：不用鼠标点，靠近就自动出刀
       if (atkTick >= 0.62) {

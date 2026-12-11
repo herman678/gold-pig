@@ -13,15 +13,15 @@
 - `src/levels/index.js`：注册 `?level=training`
 - `src/game/camera.js`：新增 `?fixed=1` 固定镜头
 - `src/world/training-props.js`：兵器架、木人桩、香炉、沙袋、镇武馆牌匾（已删除地面金币堆）
-- `src/game/training-mobs.js`：5 只金色人形饷银怪，集中站桩、死亡掉金币、近身有输出、靠近自动攻击
+- `src/game/training-mobs.js`：5 只金色人形饷银怪，集中站桩、头顶血条、死亡掉金币、近身低伤害、靠近自动攻击
 - `src/game/player.js`：经济怪伤害不打断动作、不后退
 - `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、金币显示
 - `src/game/input.js`：固定镜头场景禁用 pointer lock，HUD 鼠标可点
-- `src/game/game.js`：**关闭单位间碰撞，保留边界/静态碰撞**
+- `src/game/game.js`：单位碰撞恢复（单位之间会互相挤开），边界/静态碰撞正常
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v8.patch`
-- 截图：`docs/screenshots/longwind-training-v8.png`
+- Patch：`art/source/longwind/training-room-v9.patch`
+- 截图：`docs/screenshots/longwind-training-v9.png`
 
 ## 启动
 
@@ -46,9 +46,9 @@ http://127.0.0.1:4173/?level=training&fixed=1
 
 | 档位 | 血量 | 金币 | 近身伤害 |
 |---|---:|---:|---:|
-| 1 级 | 260 | 20 | 6 |
-| 2 级 | 520 | 45 | 9 |
-| 3 级 | 900 | 90 | 13 |
+| 1 级 | 260 | 20 | 1 |
+| 2 级 | 520 | 45 | 2 |
+| 3 级 | 900 | 90 | 3 |
 
 ## 当前状态
 
@@ -57,7 +57,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 - 石板校场、青瓦房、灯笼、武馆正堂
 - 正堂牌匾「镇武馆」
 - 兵器架 ×2、木人桩 ×3、香炉、沙袋架\n- 地面金币堆已删除
-- 5 只金色人形饷银怪集中在场中站桩，不走位\n- 靠近自动出刀，不需要手动点击\n- 玩家受经济怪攻击只掉血，不打断动作、不后退\n- 击杀饷银怪直接加金币：1/2/3 档 = 20/45/90
+- 5 只金色人形饷银怪集中在场中站桩，不走位\n- 靠近自动出刀，不需要手动点击\n- 玩家受经济怪攻击只掉血，不打断动作、不后退\n- 每只金币怪头顶固定血条\n- 击杀饷银怪直接加金币：1/2/3 档 = 20/45/90
 - **单位之间可互相穿过；边界和静态碰撞仍然生效**
 - 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
 - 固定镜头关闭 pointer lock，鼠标可以直接点 UI
@@ -70,6 +70,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 

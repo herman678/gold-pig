@@ -364,9 +364,6 @@ export class Game {
   }
 
   _separate() {
-    // 规则：单位之间不碰撞，可互相穿过；边界/静态碰撞仍由 collideStatic + arenaR 负责。
-    // 保留函数入口，避免 update 中的调用点改动。
-    return;
     const list = this._all ??= [this.player, ...this.enemies];
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
