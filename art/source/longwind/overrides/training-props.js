@@ -132,5 +132,6 @@ export async function createTrainingProps(app) {
     face.position.set(0, 5.2, -10.08); face.layers.set(LAYERS.WORLD); root.add(face);
   }
 
+  app.trainingPropsRoot = root;
   return { root };
 }

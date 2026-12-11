@@ -186,12 +186,7 @@ export async function spawnTrainingMobs(game) {
   portalTag.className = 'portaltag';
   portalTag.textContent = '回城';
   document.body.appendChild(portalTag);
-  portalTag.onclick = () => {
-    const q = new URLSearchParams(location.search);
-    q.set('level', 'home');
-    q.delete('wave');
-    location.href = `${location.pathname}?${q.toString()}`;
-  };
+  portalTag.onclick = () => window.__trainingGo?.();
 
   let nearNpc = null;
   function openNpc(npc) { if (npc?.panel) window.__trainingOpen?.(npc.panel); }
@@ -252,6 +247,19 @@ export async function spawnTrainingMobs(game) {
       tune(e, cfg);
     }
   });
+  addEventListener('training:zone', (ev) => {
+    const home = ev.detail?.zone === 'home';
+    window.__trainingZone = home ? 'home' : 'training';
+    portalTag.textContent = home ? '练功房' : '回城';
+    for (const { e, tag } of npcTags) { tag.style.display = home ? 'none' : 'block'; if (e?.group) e.group.visible = !home; }
+    for (const e of game.enemies) {
+      if (e.__economy && e.group) e.group.visible = !home;
+      if (e.__bar) e.__bar.style.display = home ? 'none' : 'block';
+    }
+    if (home) playerBar.style.display = 'none';
+    if (game.app?.trainingPropsRoot) game.app.trainingPropsRoot.visible = !home;
+    if (game.player) game.player.group.visible = true;
+  });
   addEventListener('training:tier', (ev) => {
     tier = Number(ev.detail?.tier) || 1;
     const cfg = TIERS[tier] || TIERS[1];
@@ -296,6 +304,11 @@ export async function spawnTrainingMobs(game) {
       atkTick += dt;
       const P = game.player;
       if (!P || !P.alive) { npcPrompt.style.display = 'none'; return; }
+      if (window.__trainingZone === 'home') {
+        npcPrompt.style.display = 'none';
+        for (const { tag } of npcTags) tag.style.display = 'none';
+        return;
+      }
 
       nearNpc = null;
       let bestNpc = 2.9 * 2.9;

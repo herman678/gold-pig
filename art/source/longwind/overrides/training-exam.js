@@ -111,6 +111,12 @@ export function setupTrainingExam(app, game) {
     padding:14px 26px;box-shadow:0 0 40px #ffb52a99;opacity:0;transition:opacity .18s,transform .18s}
   #oneShotBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #oneShotBanner small{display:block;font-size:12px;color:#ffe9b0;margin-top:5px;font-weight:500}
+  #trainHomeUI{position:fixed;left:18px;top:84px;z-index:9999;display:none;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
+  #trainHomeUI .hc{width:230px;background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:11px 13px;box-shadow:0 8px 24px #0008}
+  #trainHomeUI h3{margin:0 0 4px;font-size:16px;color:#e4c074;letter-spacing:3px}
+  #trainHomeUI .hs{font-size:10px;color:#a9977c;margin-bottom:8px}
+  #trainHomeUI .hr{display:flex;justify-content:space-between;font-size:11px;color:#d8c9a9;margin-top:5px}
+  #trainHomeUI .hr b{color:#ffd77a}
   #trainBossHead{position:fixed;left:0;top:0;z-index:9998;transform:translate(-50%,-100%);pointer-events:none;width:170px;display:none;font-family:system-ui,"Noto Serif SC",serif;text-align:center}
   #trainBossHead .bn{font-size:11px;color:#ffd1a0;text-shadow:0 2px 5px #000;margin-bottom:3px;white-space:nowrap}
   #trainBossHead .bt{height:9px;background:#160806e8;border:1px solid #8e3a28;border-radius:5px;overflow:hidden;box-shadow:0 2px 8px #000a}
@@ -149,6 +155,12 @@ export function setupTrainingExam(app, game) {
       <div class="msg" id="trainMsg">找 NPC 交互</div>
     </div>`;
   document.body.appendChild(ui);
+
+  const homeUI = document.createElement('div');
+  homeUI.id = 'trainHomeUI';
+  homeUI.innerHTML = '<div class="hc"><h3>主城</h3><div class="hs">守家之地 · 安全区</div><div class="hr"><span>状态</span><b>安全</b></div><div class="hr"><span>入口</span><b>练功房</b></div></div>';
+  document.body.appendChild(homeUI);
+  let zone = 'training';
 
   const bossHead = document.createElement('div');
   bossHead.id = 'trainBossHead';
@@ -207,6 +219,21 @@ export function setupTrainingExam(app, game) {
   window.__trainingExpRateBonus = Number(window.__trainingExpRateBonus) || 0;
   window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
   window.__trainingSpeedBonus = Number(window.__trainingSpeedBonus) || 0;
+
+  function switchZone() {
+    if (exam?.active) { uiMsg.textContent = '战斗中不能离开'; return; }
+    zone = zone === 'training' ? 'home' : 'training';
+    const home = zone === 'home';
+    ui.style.display = home ? 'none' : 'block';
+    xpBar.style.display = home ? 'none' : 'block';
+    homeUI.style.display = home ? 'block' : 'none';
+    const P = game.player;
+    if (P) P.place(0, 2.2, Math.PI);
+    dispatchEvent(new CustomEvent('training:zone', { detail: { zone } }));
+    if (home) uiMsg.textContent = '已到主城安全区';
+  }
+  window.__trainingGo = switchZone;
+  window.__trainingZone = 'training';
 
   function setGold(v) {
     window.__trainingGold = Math.max(0, Math.round(v));
