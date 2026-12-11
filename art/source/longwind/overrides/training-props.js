@@ -76,7 +76,7 @@ export async function createTrainingProps(app) {
   // 饷银堆已移除：金币直接由人形饷银怪死亡结算
 
   // ---------------- 香炉
-  const bx = 0, bz = -8.2, by = y0(bx, bz);
+  const bx = 0, bz = -10.4, by = y0(bx, bz);
   add(new THREE.CylinderGeometry(0.55, 0.7, 0.45, 12), mStone, bx, by + 0.24, bz, root);
   add(new THREE.CylinderGeometry(0.42, 0.48, 0.1, 12), mStone, bx, by + 0.51, bz, root);
   for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.015, 0.018, 0.55, 6), mWood, bx - 0.12 + i * 0.12, by + 0.8, bz, root);
@@ -107,8 +107,8 @@ export async function createTrainingProps(app) {
       add(new THREE.CylinderGeometry(0.08, 0.09, 0.13, 10), mLinen, x + 0.45, y + 0.87, z);
     }
   }
-  desk(-4.5, -4.6, 'book');
-  desk(4.5, -4.6, 'dice');
+  desk(-6.3, -7.4, 'book');
+  desk(-2.1, -7.4, 'dice');
 
   app.scene.add(root);
 

@@ -1,42 +1,52 @@
-// 练功房考官 UI + 百户考官试做。纯前端演示；后续由服务端权威接管。
+// 练功房 UI：左侧状态、NPC 交互页、考官与饷银等级选择。
 const RANKS = [
   { name: '新兵', cap: 15, exam: '百户考官', hp: 2200, reward: '攻击 +25 / 生命 +200' },
   { name: '百户', cap: 30, exam: '千总考官', hp: 9500, reward: '攻击 +65 / 生命 +550' },
-  { name: '千总', cap: 45, exam: '游击将军考官', hp: 36000, reward: '攻击 +150 / 生命 +1300' }
+  { name: '千总', cap: 45, exam: '游击将军考官', hp: 36000, reward: '攻击 +150 / 生命 +1300' },
+  { name: '游击将军', cap: 60, exam: '参将考官', hp: 120000, reward: '攻击 +320 / 生命 +2800' },
+  { name: '参将', cap: 75, exam: '副总兵考官', hp: 360000, reward: '攻击 +650 / 生命 +5500' },
+  { name: '副总兵', cap: 90, exam: '镇国大将军考官', hp: 950000, reward: '攻击 +1300 / 生命 +11000' }
 ];
 
 export function setupTrainingExam(app, game) {
   if (!game || document.getElementById('trainui')) return;
   let tier = 1;
   let exam = null;
+  let selectedRank = 0;
+  let bookLevel = 0;
+  let rank = RANKS[0];
 
   const style = document.createElement('style');
   style.textContent = `
-  /* 固定镜头下 Long Wind 自带敌人标记会错位，隐藏；血条由 training-mobs 的头顶 DOM 血条负责 */
   .wx .marks{display:none!important}
   #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
-  #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;margin-bottom:7px;box-shadow:0 8px 24px #0008}
+  #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0008}
   #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
   #trainui .sub{font-size:10px;color:#a9977c;margin-bottom:8px}
   #trainui .rank{display:flex;justify-content:space-between;font-size:11px;color:#d8c9a9;margin-bottom:6px}
   #trainui .rank b{color:#ffd77a}
-  #trainui .tiers{display:flex;gap:5px;margin-bottom:7px}
-  #trainui .tiers button{flex:1;padding:5px 4px;font-size:10px;background:#1b130b;border:1px solid #5d4528;color:#c8b38d;border-radius:4px;cursor:pointer;pointer-events:auto;position:relative;z-index:10000}
-  #trainui .tiers button.on{background:#6d4b16;border-color:#d0a24a;color:#fff0bd}
-  #trainui .examBtn{width:100%;padding:7px;background:#5b1a12;border:1px solid #a8482f;color:#ffd9ad;font-size:11px;border-radius:5px;cursor:pointer;pointer-events:auto}
-  #trainui .examBtn:disabled{opacity:.45;cursor:default}
-  #trainui .giveup{width:100%;margin-top:5px;padding:5px;background:#17110b;border:1px solid #5d4528;color:#b9a27b;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto;display:none}
+  #trainui .bonus{display:flex;justify-content:space-between;font-size:10px;color:#a9977c;margin-top:5px}
+  #trainui .bonus b{color:#ffd77a}
+  #trainui .msg{font-size:10px;color:#ffd77a;margin-top:8px;min-height:12px}
   #trainui .bossbar{display:none;margin-top:7px}
   #trainui .bossbar .n{font-size:10px;color:#ffb37a;display:flex;justify-content:space-between;margin-bottom:3px}
   #trainui .bossbar .b{height:8px;background:#1b0705;border:1px solid #6e2a1c;border-radius:4px;overflow:hidden}
   #trainui .bossbar .b i{display:block;height:100%;background:#c74b2f;width:100%}
-  #trainui .msg{font-size:10px;color:#ffd77a;margin-top:6px;min-height:12px}
-  #trainui .econ{display:none}
-  #trainui .econ button{flex:1;padding:6px 4px;background:#22160a;border:1px solid #7b5b2c;color:#e4c074;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto}
-  #trainui .econ button em{font-style:normal;color:#a9977c;font-size:9px;display:block}
-  #trainui .econ button:disabled{opacity:.45;cursor:default}
-  #trainui .bonus{display:flex;justify-content:space-between;font-size:10px;color:#a9977c;margin-top:5px}
-  #trainui .bonus b{color:#ffd77a}
+  #trainui .giveup{width:100%;margin-top:5px;padding:5px;background:#17110b;border:1px solid #5d4528;color:#b9a27b;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto;display:none}
+  #trainModal{position:fixed;inset:0;z-index:99999;background:#05040399;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+  #trainModal.hidden{display:none}
+  #trainModal .box{width:340px;max-width:90vw;max-height:78vh;overflow:auto;background:linear-gradient(180deg,#1d150d,#0c0805);border:1px solid #8b6a35;border-radius:10px;padding:16px 18px;box-shadow:0 18px 60px #000c;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif}
+  #trainModal h2{margin:0 0 4px;color:#ffd77a;font-size:18px;letter-spacing:2px}
+  #trainModal .msub{color:#a9977c;font-size:10px;margin-bottom:12px}
+  #trainModal .close{float:right;background:none;border:0;color:#b9a27b;font-size:20px;cursor:pointer;line-height:1}
+  #trainModal .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #2f2315}
+  #trainModal .row .rt{font-size:12px;color:#e4c074}
+  #trainModal .row .rs{font-size:10px;color:#a9977c;margin-top:2px}
+  #trainModal .row button{padding:5px 9px;background:#2a1b0e;border:1px solid #7b5b2c;color:#ffd77a;border-radius:4px;font-size:10px;cursor:pointer;white-space:nowrap}
+  #trainModal .row button:disabled{opacity:.4;cursor:default}
+  #trainModal .bigbtn{width:100%;margin-top:12px;padding:9px;background:#5b1a12;border:1px solid #a8482f;color:#ffd9ad;border-radius:5px;font-size:12px;cursor:pointer}
+  #trainModal .mmsg{margin-top:10px;color:#ffd77a;font-size:11px;min-height:14px}
+  #trainModal .rewards{font-size:11px;color:#c8b38d;line-height:1.8;margin:6px 0}
   `;
   document.head.appendChild(style);
 
@@ -47,53 +57,36 @@ export function setupTrainingExam(app, game) {
       <h3>练功房</h3>
       <div class="sub">校内演武 · 独立实例</div>
       <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
-      <div class="rank"><span>官职</span><b>新兵</b></div>
+      <div class="rank"><span>官职</span><b id="trainRank">新兵</b></div>
       <div class="rank"><span>金币</span><b id="trainGold">0</b></div>
       <div class="bonus"><span>攻击加成 <b id="trainAtkBonus">+0</b></span><span>经济加成 <b id="trainGoldBonus">+0%</b></span></div>
-      <div class="econ">
-        <button id="trainBookBtn">读书 <em>100 金 · 攻击 +5</em></button>
-        <button id="trainGambleBtn">赌狗 <em>50 金 · 随机</em></button>
-      </div>
-      <div class="tiers">
-        <button data-tier="1" class="on">1级饷银</button>
-        <button data-tier="2">2级饷银</button>
-        <button data-tier="3">3级饷银</button>
-      </div>
-      <button class="examBtn" id="trainExamBtn">挑战百户考官 K</button>
-      <button class="giveup" id="trainGiveupBtn">放弃挑战 L</button>
       <div class="bossbar" id="trainBossBar">
         <div class="n"><span id="trainBossName">百户考官</span><span id="trainBossHp">2200 / 2200</span></div>
         <div class="b"><i id="trainBossFill"></i></div>
       </div>
-      <div class="msg" id="trainMsg"></div>
+      <button class="giveup" id="trainGiveupBtn">放弃挑战 L</button>
+      <div class="msg" id="trainMsg">找 NPC 交互</div>
     </div>`;
   document.body.appendChild(ui);
 
-  const tiers = [...ui.querySelectorAll('.tiers button')];
-  tiers.forEach((b) => b.onclick = () => {
-    if (exam?.active) return;
-    tier = Number(b.dataset.tier);
-    tiers.forEach((x) => x.classList.toggle('on', x === b));
-    dispatchEvent(new CustomEvent('training:tier', { detail: { tier } }));
-    ui.querySelector('.msg').textContent = `${tier} 级饷银怪：每只 ${[10, 22, 45][tier - 1]} 经验`;
-  });
-  window.__trainingGold = 0;
-  addEventListener('training:gold', (ev) => {
-    const el = document.getElementById('trainGold');
-    if (el) el.textContent = Number(ev.detail?.total || 0).toLocaleString();
-    const m = document.getElementById('trainMsg');
-    if (m) m.textContent = `获得 ${ev.detail?.amount || 0} 金币`;
-  });
+  const modal = document.createElement('div');
+  modal.id = 'trainModal';
+  modal.className = 'hidden';
+  modal.innerHTML = '<div class="box"><button class="close">×</button><h2 id="mTitle"></h2><div class="msub" id="mSub"></div><div id="mBody"></div><div class="mmsg" id="mMsg"></div></div>';
+  document.body.appendChild(modal);
 
-  const btn = ui.querySelector('#trainExamBtn');
+  const uiMsg = ui.querySelector('#trainMsg');
+  const bossBar = ui.querySelector('#trainBossBar');
+  const bossFill = ui.querySelector('#trainBossFill');
+  const bossHp = ui.querySelector('#trainBossHp');
+  const bossName = ui.querySelector('#trainBossName');
   const giveup = ui.querySelector('#trainGiveupBtn');
-  const bar = ui.querySelector('#trainBossBar');
-  const fill = ui.querySelector('#trainBossFill');
-  const hpText = ui.querySelector('#trainBossHp');
-  const nameEl = ui.querySelector('#trainBossName');
-  const msg = ui.querySelector('#trainMsg');
-  const rank = RANKS[0];
-  let bookLevel = 0;
+  const mTitle = modal.querySelector('#mTitle');
+  const mSub = modal.querySelector('#mSub');
+  const mBody = modal.querySelector('#mBody');
+  const mMsg = modal.querySelector('#mMsg');
+
+  window.__trainingGold = Number(window.__trainingGold) || 0;
   window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
   window.__trainingGoldBonus = Number(window.__trainingGoldBonus) || 0;
 
@@ -101,54 +94,93 @@ export function setupTrainingExam(app, game) {
     window.__trainingGold = Math.max(0, Math.round(v));
     ui.querySelector('#trainGold').textContent = window.__trainingGold.toLocaleString();
   }
-  function refreshBonus() {
+  function refreshSide() {
     ui.querySelector('#trainAtkBonus').textContent = `+${window.__trainingAttackBonus}`;
     ui.querySelector('#trainGoldBonus').textContent = `+${Math.round(window.__trainingGoldBonus * 100)}%`;
+    ui.querySelector('#trainRank').textContent = rank.name;
   }
-  function bookCost() { return 100 * 2 ** bookLevel; }
-  function refreshBook() {
-    const book = ui.querySelector('#trainBookBtn');
-    if (bookLevel >= 5) {
-      book.disabled = true;
-      book.innerHTML = '读书 <em>已满</em>';
-    } else {
-      book.disabled = false;
-      book.innerHTML = `读书 <em>${bookCost()} 金 · 攻击 +5</em>`;
-    }
+  function openModal(title, sub) {
+    mTitle.textContent = title;
+    mSub.textContent = sub || '';
+    mMsg.textContent = '';
+    modal.classList.remove('hidden');
   }
-  refreshBonus(); refreshBook();
+  function closeModal() { modal.classList.add('hidden'); }
+  modal.querySelector('.close').onclick = closeModal;
 
-  ui.querySelector('#trainBookBtn').onclick = () => {
-    if (bookLevel >= 5) return;
+  function bookCost() { return 100 * 2 ** bookLevel; }
+  function buyBook() {
+    if (bookLevel >= 5) { mMsg.textContent = '书已读完'; return; }
     const cost = bookCost();
-    if (window.__trainingGold < cost) { msg.textContent = `金币不足，需要 ${cost}`; return; }
+    if (window.__trainingGold < cost) { mMsg.textContent = `金币不足，需要 ${cost}`; return; }
     bookLevel++;
     window.__trainingAttackBonus += 5;
     setGold(window.__trainingGold - cost);
-    refreshBonus(); refreshBook();
-    msg.textContent = `读书 Lv.${bookLevel}：攻击 +5`;
-  };
-  ui.querySelector('#trainGambleBtn').onclick = () => {
+    refreshSide();
+    mMsg.textContent = `读书 Lv.${bookLevel}：攻击 +5`;
+    openBook();
+  }
+  function openBook() {
+    openModal('书童', '读书 · 学习');
+    let html = '<div class="rewards">每级攻击 +5，金币越高读得越深。</div>';
+    for (let i = 0; i < 5; i++) {
+      const cost = 100 * 2 ** i;
+      const read = i < bookLevel;
+      html += `<div class="row"><div><div class="rt">读书 Lv.${i + 1}</div><div class="rs">${read ? '已读' : `消耗 ${cost} 金`}</div></div><button data-book="${i}" ${read || i !== bookLevel ? 'disabled' : ''}>${read ? '已读' : i === bookLevel ? '读书' : '未解锁'}</button></div>`;
+    }
+    html += `<div class="mmsg">当前攻击加成 +${window.__trainingAttackBonus}</div>`;
+    mBody.innerHTML = html;
+    mBody.querySelectorAll('[data-book]').forEach((b) => b.onclick = () => buyBook());
+  }
+
+  function gamble() {
     const cost = 50;
-    if (window.__trainingGold < cost) { msg.textContent = '金币不足，需要 50'; return; }
+    if (window.__trainingGold < cost) { mMsg.textContent = '金币不足，需要 50'; return; }
     setGold(window.__trainingGold - cost);
     const r = Math.random();
-    if (r < 0.42) {
-      setGold(window.__trainingGold + 80);
-      msg.textContent = '赌狗赚了：+80 金币';
-    } else if (r < 0.67) {
-      window.__trainingGoldBonus += 0.15;
-      refreshBonus();
-      msg.textContent = '押中：经济加成 +15%';
-    } else if (r < 0.87) {
-      window.__trainingAttackBonus += 5;
-      refreshBonus();
-      msg.textContent = '押中：攻击 +5';
-    } else {
-      setGold(window.__trainingGold + 200);
-      msg.textContent = '大奖：+200 金币';
+    if (r < 0.42) { setGold(window.__trainingGold + 80); mMsg.textContent = '赌狗赚了：+80 金币'; }
+    else if (r < 0.67) { window.__trainingGoldBonus += 0.15; refreshSide(); mMsg.textContent = '押中：经济加成 +15%'; }
+    else if (r < 0.87) { window.__trainingAttackBonus += 5; refreshSide(); mMsg.textContent = '押中：攻击 +5'; }
+    else { setGold(window.__trainingGold + 200); mMsg.textContent = '大奖：+200 金币'; }
+  }
+  function openGamble() {
+    openModal('赌狗', '抽奖 · 第一页');
+    mBody.innerHTML = `
+      <div class="rewards">50 金一次<br>+80 金币 · 经济加成 +15%<br>攻击 +5 · 大奖 +200 金币</div>
+      <button class="bigbtn" id="gambleRoll">抽一次 · 50 金</button>`;
+    mBody.querySelector('#gambleRoll').onclick = () => gamble();
+  }
+
+  function openSilver() {
+    openModal('饷银', '选择饷银等级');
+    let html = '';
+    for (let n = 1; n <= 3; n++) {
+      html += `<div class="row"><div><div class="rt">${n} 级饷银</div><div class="rs">HP ${[80, 650, 4200][n - 1]} · 每只 ${[20, 50, 120][n - 1]} 金</div></div><button data-silver="${n}" ${n === tier ? 'disabled' : ''}>${n === tier ? '当前' : '选择'}</button></div>`;
     }
-  };
+    mBody.innerHTML = html;
+    mBody.querySelectorAll('[data-silver]').forEach((b) => b.onclick = () => {
+      tier = Number(b.dataset.silver);
+      dispatchEvent(new CustomEvent('training:tier', { detail: { tier } }));
+      uiMsg.textContent = `已选择 ${tier} 级饷银`;
+      openSilver();
+    });
+  }
+
+  function openExam() {
+    openModal('考官', '选择官职考核');
+    let html = '';
+    RANKS.forEach((r, i) => {
+      html += `<div class="row"><div><div class="rt">${r.exam}</div><div class="rs">Lv.${r.cap} · HP ${r.hp.toLocaleString()} · ${r.reward}</div></div><button data-exam="${i}" ${exam?.active ? 'disabled' : ''}>挑战</button></div>`;
+    });
+    mBody.innerHTML = html;
+    mBody.querySelectorAll('[data-exam]').forEach((b) => b.onclick = () => {
+      startExam(Number(b.dataset.exam));
+      closeModal();
+    });
+  }
+
+  const panels = { book: openBook, gamble: openGamble, silver: openSilver, exam: openExam };
+  window.__trainingOpen = (kind) => { if (panels[kind]) panels[kind](); };
 
   function tintBoss(e) {
     e.group.scale.setScalar(1.22);
@@ -165,70 +197,49 @@ export function setupTrainingExam(app, game) {
     });
   }
 
-  function startExam() {
+  function startExam(index = selectedRank) {
     if (exam?.active) return;
+    selectedRank = Math.max(0, Math.min(RANKS.length - 1, index));
+    rank = RANKS[selectedRank];
     for (const e of game.enemies) if (e.active && e.__economy) e.despawn();
-    const boss = game.spawnEnemy('swordmaster', 0, -4.5, Math.PI, { name: rank.exam, sub: 'Lv.15 突破' });
-    if (!boss) { msg.textContent = '考官刷新失败'; return; }
+    const boss = game.spawnEnemy('swordmaster', 0, -3.8, Math.PI, { name: rank.exam, sub: `Lv.${rank.cap} 突破` });
+    if (!boss) { uiMsg.textContent = '考官刷新失败'; return; }
     boss.maxHp = boss.hp = rank.hp;
     boss.__exam = true;
     tintBoss(boss);
     game.player.invulnerable = true;
     exam = { active: true, boss };
-    bar.style.display = 'block';
+    bossBar.style.display = 'block';
     giveup.style.display = 'block';
-    btn.disabled = true;
-    btn.textContent = '考官已入场';
-    msg.textContent = '击败考官晋升【百户】';
+    uiMsg.textContent = `击败【${rank.exam}】晋升`;
     app.__exam = exam;
   }
 
   function endExam(success) {
     if (!exam?.active) return;
     if (success) {
-      msg.textContent = '晋升【百户】 · 解锁 30 级上限';
-      btn.textContent = '已晋升百户';
-      ui.querySelector('.rank b').textContent = '百户';
+      rank = RANKS[Math.min(RANKS.length - 1, selectedRank + 1)];
+      selectedRank = Math.min(selectedRank + 1, RANKS.length - 1);
+      uiMsg.textContent = `晋升【${rank.name}】 · 解锁 ${rank.cap} 级上限`;
+      refreshSide();
     } else {
-      msg.textContent = '已放弃，考官离场';
-      btn.disabled = false;
-      btn.textContent = '重新挑战百户考官';
+      uiMsg.textContent = '已放弃，考官离场';
     }
     try { exam.boss?.despawn(); } catch { /* ignore */ }
     exam.active = false;
     game.player.invulnerable = false;
-    bar.style.display = 'none';
+    bossBar.style.display = 'none';
     giveup.style.display = 'none';
     app.__exam = null;
   }
 
-  btn.onclick = startExam;
-  btn.onpointerdown = (e) => { e.preventDefault(); startExam(); };
   giveup.onclick = () => endExam(false);
-  giveup.onpointerdown = (e) => { e.preventDefault(); endExam(false); };
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyK') startExam();
     if (e.code === 'KeyL' && exam?.active) endExam(false);
   });
-  // 游戏画布会抢指针事件：按按钮矩形兜底，保证 UI 可点
   addEventListener('pointerup', (e) => {
     const c = document.getElementById('c');
     try { if (c?.hasPointerCapture?.(e.pointerId)) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    try { if (c?.releasePointerCapture && e.pointerId !== undefined) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-  }, true);
-  addEventListener('pointercancel', (e) => {
-    const c = document.getElementById('c');
-    try { if (c?.releasePointerCapture && e.pointerId !== undefined) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-  }, true);
-  addEventListener('pointerdown', (e) => {
-    const r = btn.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-      e.preventDefault(); startExam();
-    }
-    const q = giveup.getBoundingClientRect();
-    if (exam?.active && e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) {
-      e.preventDefault(); endExam(false);
-    }
   }, true);
 
   app.add({
@@ -237,12 +248,19 @@ export function setupTrainingExam(app, game) {
       const b = exam.boss;
       const alive = b && b.alive && b.active;
       const pct = alive ? Math.max(0, b.hp) / b.maxHp : 0;
-      fill.style.width = `${(pct * 100).toFixed(1)}%`;
-      hpText.textContent = `${Math.max(0, Math.ceil(alive ? b.hp : 0))} / ${b.maxHp}`;
-      nameEl.textContent = rank.exam;
+      bossFill.style.width = `${(pct * 100).toFixed(1)}%`;
+      bossHp.textContent = `${Math.max(0, Math.ceil(alive ? b.hp : 0))} / ${b.maxHp}`;
+      bossName.textContent = rank.exam;
       if (!alive) endExam(true);
     }
   });
 
-  msg.textContent = '5 只饷银怪已刷新';
+  addEventListener('training:gold', (ev) => {
+    setGold(ev.detail?.total || 0);
+    uiMsg.textContent = `获得 ${ev.detail?.amount || 0} 金币`;
+  });
+
+  setGold(window.__trainingGold);
+  refreshSide();
+  uiMsg.textContent = '书童、赌狗、考官、饷银在墙边';
 }

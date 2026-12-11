@@ -122,8 +122,10 @@ export async function spawnTrainingMobs(game) {
 
   // 书童 / 赌狗：场景 NPC，点头顶标签打开对应操作
   const npcDefs = [
-    { x: -4.5, z: -5.4, name: '书童', text: '', action: 'trainBookBtn', color: 0x3f5660 },
-    { x: 4.5, z: -5.4, name: '赌狗', text: '', action: 'trainGambleBtn', color: 0x5a3d72 }
+    { x: -6.3, z: -8.2, name: '书童', panel: 'book', color: 0x3f5660 },
+    { x: -2.1, z: -8.2, name: '赌狗', panel: 'gamble', color: 0x5a3d72 },
+    { x: 2.1, z: -8.2, name: '考官', panel: 'exam', color: 0x6b3426 },
+    { x: 6.3, z: -8.2, name: '饷银', panel: 'silver', color: 0x6f5a2e }
   ];
   const npcTags = [];
   const npcSpawned = [];
@@ -151,7 +153,7 @@ export async function spawnTrainingMobs(game) {
     const tag = document.createElement('div');
     tag.className = 'npctag';
     tag.innerHTML = `<b>${d.name}</b>`;
-    tag.onclick = () => document.getElementById(d.action)?.click();
+    tag.onclick = () => window.__trainingOpen?.(d.panel);
     document.body.appendChild(tag);
     npcTags.push({ e, tag, x: d.x, z: d.z });
   }

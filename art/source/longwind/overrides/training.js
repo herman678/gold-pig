@@ -41,6 +41,6 @@ export default {
     town: true, citizens: 0
   },
   spawn: { ring: true, r: 14 },
-  waves: [{ title: '饷银', sub: 'Training Pack', enemies: ['bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'swordmaster'], wind: 1, maxAttackers: 2 }],
+  waves: [{ title: '饷银', sub: 'Training Pack', enemies: ['bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'bandit', 'swordmaster'], wind: 1, maxAttackers: 2 }],
   next: null
 };
