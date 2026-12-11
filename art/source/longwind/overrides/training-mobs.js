@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { bus } from '../core/bus.js';
 
 const SPOTS = [
-  [-1.25, -4.6], [0, -5.35], [1.25, -4.6], [-0.6, -6.45], [0.6, -6.45]
+  [-0.45, -5.0], [0, -5.2], [0.45, -5.0], [-0.25, -5.55], [0.25, -5.55]
 ];
 const TIERS = {
   1: { hp: 80, gold: 20, dmg: 1 },
@@ -72,6 +72,7 @@ export async function spawnTrainingMobs(game) {
     list.push(e);
     e.__bar = makeHpBar();
     e.__barFill = e.__bar.firstElementChild;
+    e.__barOff = { x: (i % 3 - 1) * 12, y: Math.floor(i / 3) * 8 };
     // 分开一帧刷新，确保每次都占用不同池单位
     await new Promise((r) => setTimeout(r, 80));
   }
@@ -96,6 +97,20 @@ export async function spawnTrainingMobs(game) {
   let tick = 0;
   let atkTick = 0;
   const v = new THREE.Vector3();
+  const hitP = new THREE.Vector3();
+
+  // 经济怪核心规则：一刀命中当前所有存活金币怪（5 只或 8 只都算）
+  function aoeAll() {
+    const P = game.player;
+    if (!P || !P.alive) return;
+    for (const e of list) {
+      if (!e.active || !e.alive) continue;
+      e.chest(hitP);
+      game.combat.playerHits(P, e, hitP, 'torso', {
+        damage: 80, posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false
+      });
+    }
+  }
   game.app.add({
     update(dt) {
       tick += dt;
@@ -120,8 +135,8 @@ export async function spawnTrainingMobs(game) {
           v.set(e.pos.x, e.pos.y + 2.05, e.pos.z).project(cam);
           if (v.z < -1 || v.z > 1) { bar.style.display = 'none'; continue; }
           bar.style.display = 'block';
-          bar.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
-          bar.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+          bar.style.left = `${(v.x * 0.5 + 0.5) * innerWidth + (e.__barOff?.x || 0)}px`;
+          bar.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight + (e.__barOff?.y || 0)}px`;
           e.__barFill.style.width = `${Math.max(0, Math.min(1, e.hp / e.maxHp)) * 100}%`;
         }
       }
@@ -138,7 +153,10 @@ export async function spawnTrainingMobs(game) {
         if (near && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
           // 自动面向最近目标，保证自动攻击能打中
           P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
-          try { P.startAttack('attack1'); } catch { /* ignore transient state */ }
+          try {
+            P.startAttack('attack1');
+            setTimeout(aoeAll, 180);
+          } catch { /* ignore transient state */ }
         }
       }
 
