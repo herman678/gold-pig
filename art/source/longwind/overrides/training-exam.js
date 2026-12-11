@@ -27,6 +27,7 @@ function xpNeed(level) {
 
 export function setupTrainingExam(app, game) {
   if (!game || document.getElementById('trainui')) return;
+  game.__trainingAutoOnly = true;
   let tier = 1;
   let exam = null;
   let rankIndex = 0;

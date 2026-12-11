@@ -126,6 +126,7 @@ export default async function (app) {
   app.progress(1, '');
   await app.ready();
   if (game && LEVEL.id === 'training') {
+    game.__trainingAutoOnly = true;
     setTimeout(() => import('../game/training-mobs.js').then((m) => m.spawnTrainingMobs(game)), 800);
     setTimeout(() => import('../game/training-exam.js').then((m) => m.setupTrainingExam(app, game)), 1400);
   }
