@@ -92,7 +92,7 @@ export async function spawnTrainingMobs(game) {
         try { e.despawn(); } catch { /* ignore */ }
         e.spawn(x, z, Math.atan2(-x, -z));
         tune(e, TIERS[tier] || TIERS[1]);
-      }, 3500);
+      }, 500);
     }
   });
 
