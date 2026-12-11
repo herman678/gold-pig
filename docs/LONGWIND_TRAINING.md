@@ -15,11 +15,12 @@
 - `src/world/training-props.js`：兵器架、木人桩、5 个饷银堆、香炉、沙袋、镇武馆牌匾
 - `src/game/training-mobs.js`：5 只金色饷银怪
 - `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、放弃
+- `src/game/input.js`：固定镜头场景禁用 pointer lock，HUD 鼠标可点
 - `src/game/game.js`：**关闭单位间碰撞，保留边界/静态碰撞**
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v4.patch`
-- 截图：`docs/screenshots/longwind-training-v4.png`
+- Patch：`art/source/longwind/training-room-v5.patch`
+- 截图：`docs/screenshots/longwind-training-v5.png`
 
 ## 启动
 
@@ -47,6 +48,7 @@ http://127.0.0.1:4173/?level=training&state=explore&fixed=1&fy=8&fz=12&tz=-3&fov
 - 5 只金色饷银怪会主动攻击
 - **单位之间可互相穿过；边界和静态碰撞仍然生效**
 - 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
+- 固定镜头关闭 pointer lock，鼠标可以直接点 UI
 - 百户考官已能刷新、被击败后提示晋升
 - 已关闭穿过镜头的中央灯笼串
 

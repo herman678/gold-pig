@@ -12,7 +12,7 @@ export function setupTrainingExam(app, game) {
 
   const style = document.createElement('style');
   style.textContent = `
-  #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:none}
+  #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
   #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;margin-bottom:7px;box-shadow:0 8px 24px #0008}
   #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
   #trainui .sub{font-size:10px;color:#a9977c;margin-bottom:8px}
@@ -45,8 +45,8 @@ export function setupTrainingExam(app, game) {
         <button data-tier="2">2级饷银</button>
         <button data-tier="3">3级饷银</button>
       </div>
-      <button class="examBtn" id="trainExamBtn">挑战百户考官</button>
-      <button class="giveup" id="trainGiveupBtn">放弃挑战</button>
+      <button class="examBtn" id="trainExamBtn">挑战百户考官 K</button>
+      <button class="giveup" id="trainGiveupBtn">放弃挑战 L</button>
       <div class="bossbar" id="trainBossBar">
         <div class="n"><span id="trainBossName">百户考官</span><span id="trainBossHp">2200 / 2200</span></div>
         <div class="b"><i id="trainBossFill"></i></div>
@@ -125,7 +125,33 @@ export function setupTrainingExam(app, game) {
   }
 
   btn.onclick = startExam;
+  btn.onpointerdown = (e) => { e.preventDefault(); startExam(); };
   giveup.onclick = () => endExam(false);
+  giveup.onpointerdown = (e) => { e.preventDefault(); endExam(false); };
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyK') startExam();
+    if (e.code === 'KeyL' && exam?.active) endExam(false);
+  });
+  // 游戏画布会抢指针事件：按按钮矩形兜底，保证 UI 可点
+  addEventListener('pointerup', (e) => {
+    const c = document.getElementById('c');
+    try { if (c?.hasPointerCapture?.(e.pointerId)) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    try { if (c?.releasePointerCapture && e.pointerId !== undefined) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  }, true);
+  addEventListener('pointercancel', (e) => {
+    const c = document.getElementById('c');
+    try { if (c?.releasePointerCapture && e.pointerId !== undefined) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  }, true);
+  addEventListener('pointerdown', (e) => {
+    const r = btn.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      e.preventDefault(); startExam();
+    }
+    const q = giveup.getBoundingClientRect();
+    if (exam?.active && e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) {
+      e.preventDefault(); endExam(false);
+    }
+  }, true);
 
   app.add({
     update() {
