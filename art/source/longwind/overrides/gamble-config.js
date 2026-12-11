@@ -1,6 +1,6 @@
-export const GAMBLE_PAGE1 = {
+﻿export const GAMBLE_PAGE1 = {
   "costKills": 20,
-  "oneShotBonusKills": 50,
+  "oneShotBonusKills": 150,
   "noPity": true,
   "unlockNextPageOnAllCompleted": true,
   "buttons": [
@@ -147,3 +147,4 @@ export const GAMBLE_PAGE1 = {
     }
   ]
 };
+

@@ -1,7 +1,7 @@
-{
+﻿{
   "gamblePage1Config": {
     "costKills": 20,
-    "oneShotBonusKills": 50,
+    "oneShotBonusKills": 150,
     "noPity": true,
     "unlockNextPageOnAllCompleted": true,
     "buttons": [
@@ -48,3 +48,4 @@
     ]
   }
 }
+
