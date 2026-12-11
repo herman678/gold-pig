@@ -1,17 +1,22 @@
 // 练功房 UI：书童（6 页 48 本原版读书）、赌狗（原版杀敌抽奖）、考官、饷银等级。
 import { TRAINING_DATA } from './training-data.js';
 import { GAMBLE_PAGE1 } from './gamble-config.js';
+import { EXAM_BOSSES } from './exam-boss-config.js';
 import { bus } from '../core/bus.js';
 
 const BOOK_PAGES = TRAINING_DATA.BOOK_PAGES;
 const KS = TRAINING_DATA.KILLSHOP;
 const RANKS = [
-  { name: '新兵', cap: 10, exam: '百户考官', hp: 600, rewardAtk: 10, rewardHp: 80 },
-  { name: '百户', cap: 30, exam: '千总考官', hp: 2500, rewardAtk: 30, rewardHp: 300 },
-  { name: '千总', cap: 50, exam: '游击将军考官', hp: 10000, rewardAtk: 80, rewardHp: 800 },
-  { name: '游击将军', cap: 80, exam: '镇国大将军考官', hp: 40000, rewardAtk: 200, rewardHp: 2500 },
-  { name: '镇国大将军', cap: 100, exam: null }
-];
+  { name: '新兵', cap: 10, rewardAtk: 10, rewardHp: 80 },
+  { name: '百户', cap: 30, rewardAtk: 30, rewardHp: 300 },
+  { name: '千总', cap: 50, rewardAtk: 80, rewardHp: 800 },
+  { name: '游击将军', cap: 80, rewardAtk: 200, rewardHp: 2500 },
+  { name: '镇国大将军', cap: 100, rewardAtk: 0, rewardHp: 0 }
+].map((r, i) => {
+  const b = EXAM_BOSSES[i];
+  if (!b) return { ...r, exam: null };
+  return { ...r, exam: b.name, hp: b.hp, atk: b.atk, interval: b.attackInterval, def: b.def, timeLimit: b.timeLimitSec };
+});
 function xpNeed(level) {
   const lv = Math.max(1, Math.floor(level));
   if (lv >= 100) return 0;
@@ -483,7 +488,7 @@ export function setupTrainingExam(app, game) {
     if (!rank.exam) {
       html = '<div class="note">已至最高官职，无需再突破。</div>';
     } else {
-      html += `<div class="row"><div><div class="rt">${rank.exam}</div><div class="rs">瓶颈 Lv.${cap} · HP ${rank.hp.toLocaleString()}<br>突破奖励：攻击 +${rank.rewardAtk} / 生命 +${rank.rewardHp}</div></div><button data-exam="1" ${can ? '' : 'disabled'}>${atCap() ? '挑战' : '等级不足'}</button></div>`;
+      html += `<div class="row"><div><div class="rt">${rank.exam}</div><div class="rs">瓶颈 Lv.${cap} · HP ${rank.hp.toLocaleString()} · ATK ${rank.atk}<br>突破奖励：攻击 +${rank.rewardAtk} / 生命 +${rank.rewardHp}</div></div><button data-exam="1" ${can ? '' : 'disabled'}>${atCap() ? '挑战' : '等级不足'}</button></div>`;
       if (!atCap()) html += `<div class="note" style="font-size:11px;color:#a9977c">达到 Lv.${cap} 后才能挑战本阶考官。</div>`;
     }
     mBody.innerHTML = html;
@@ -612,9 +617,9 @@ export function setupTrainingExam(app, game) {
         const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
         const d = Math.hypot(dx, dz);
         if (d < 3.0 && bossHitCd <= 0) {
-          bossHitCd = 1.6;
+          bossHitCd = rank.interval || 1.5;
           P.onHurt({
-            damage: 6,
+            damage: rank.atk || 12,
             dirX: dx / (d || 1), dirZ: dz / (d || 1),
             heavy: false, knockdown: false, noStagger: true
           });

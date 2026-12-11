@@ -2,7 +2,14 @@
 
 const assert = require('assert');
 const config = require('../config/game-config.json');
+const examBosses = require('../config/exam-bosses.json').examBosses;
 const levels = require('../systems/levels');
+
+assert.deepStrictEqual(examBosses.map(b => b.hp), [1200, 9500, 61000, 408000]);
+assert.deepStrictEqual(examBosses.map(b => b.atk), [12, 60, 266, 1050]);
+assert.deepStrictEqual(examBosses.map(b => b.attackInterval), [1.5, 1.4, 1.2, 1.0]);
+assert.strictEqual(levels.RANKS[0].exam.hp, 1200);
+assert.strictEqual(levels.RANKS[0].exam.damage, 12);
 
 assert.strictEqual(config.playerConfig.respawnSeconds, 5);
 assert.strictEqual(config.playerConfig.maxLevel, 100);

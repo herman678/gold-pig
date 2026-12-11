@@ -21,7 +21,7 @@
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
 - Patch：`art/source/longwind/training-room-v30.patch`
-- 截图：`docs/screenshots/longwind-training-v34.png`
+- 截图：`docs/screenshots/longwind-training-v36.png`
 
 ## 启动
 
@@ -76,6 +76,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 

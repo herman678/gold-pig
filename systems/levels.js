@@ -3,13 +3,14 @@
 const CONFIG = require('../config/game-config.json');
 const MAX_LEVEL = CONFIG.playerConfig.maxLevel;
 const CAP_DEFS = CONFIG.levelCaps;
+const EXAM_BOSSES = require('../config/exam-bosses.json').examBosses;
 
 // 四段官职：每个官职对应一个等级上限；完成后解锁下一上限
 const RANKS = [
-  { name: '新兵', cap: 10, exam: { bossName: '百户考官', hp: 700, damage: 15, rewardAttack: 10, rewardHp: 80 } },
-  { name: '百户', cap: 30, exam: { bossName: '千总考官', hp: 12000, damage: 70, rewardAttack: 40, rewardHp: 400 } },
-  { name: '千总', cap: 50, exam: { bossName: '游击将军考官', hp: 80000, damage: 180, rewardAttack: 120, rewardHp: 1200 } },
-  { name: '游击将军', cap: 80, exam: { bossName: '镇国大将军考官', hp: 500000, damage: 500, rewardAttack: 400, rewardHp: 5000 } },
+  { name: '新兵', cap: 10, exam: { bossName: EXAM_BOSSES[0].name, hp: EXAM_BOSSES[0].hp, damage: EXAM_BOSSES[0].atk, interval: EXAM_BOSSES[0].attackInterval, rewardAttack: 10, rewardHp: 80 } },
+  { name: '百户', cap: 30, exam: { bossName: EXAM_BOSSES[1].name, hp: EXAM_BOSSES[1].hp, damage: EXAM_BOSSES[1].atk, interval: EXAM_BOSSES[1].attackInterval, rewardAttack: 30, rewardHp: 300 } },
+  { name: '千总', cap: 50, exam: { bossName: EXAM_BOSSES[2].name, hp: EXAM_BOSSES[2].hp, damage: EXAM_BOSSES[2].atk, interval: EXAM_BOSSES[2].attackInterval, rewardAttack: 80, rewardHp: 800 } },
+  { name: '游击将军', cap: 80, exam: { bossName: EXAM_BOSSES[3].name, hp: EXAM_BOSSES[3].hp, damage: EXAM_BOSSES[3].atk, interval: EXAM_BOSSES[3].attackInterval, rewardAttack: 200, rewardHp: 2500 } },
   { name: '镇国大将军', cap: 100, exam: null }
 ];
 const XP_RULES = {
