@@ -127,7 +127,7 @@ export class Game {
 
     // bus → AI reactions + log
     this._off = [
-      bus.on('player:attack', () => { for (const e of this.enemies) onPlayerAttack(e, this.player, this.rng); }),
+      bus.on('player:attack', () => { for (const e of this.enemies) if (!e.__exam) onPlayerAttack(e, this.player, this.rng); }),
       bus.on('player:death', () => { this.log('player death'); this.director.onPlayerDeath(); }),
       // HUD screens (U): title click, pause-menu resume, restart from the end screens
       bus.on('ui:start', () => { if (this.state === 'title' && !this.autopilot) { this.director.begin(0); this.input.requestLock(); } }),
@@ -344,6 +344,8 @@ export class Game {
   }
 
   _phase(e, n) {
+    // 练功房考官：不做相位运镜/黑边，保持自动战斗镜头
+    if (e.__exam) { bus.emit('enemy:phase', { id: e.id, phase: n }); this.log('boss phase', n); return; }
     const W = WAVES[this.director.wave];
     if (n === 2 && W?.windPhase2) this.director.wind(W.windPhase2, 3);
     this.combat.slowmo(0.5, 0.25);

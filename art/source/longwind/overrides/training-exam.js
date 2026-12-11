@@ -6,20 +6,29 @@ import { bus } from '../core/bus.js';
 const BOOK_PAGES = TRAINING_DATA.BOOK_PAGES;
 const KS = TRAINING_DATA.KILLSHOP;
 const RANKS = [
-  { name: '新兵', cap: 15, exam: '百户考官', hp: 2200, reward: '攻击 +25 / 生命 +200' },
-  { name: '百户', cap: 30, exam: '千总考官', hp: 9500, reward: '攻击 +65 / 生命 +550' },
-  { name: '千总', cap: 45, exam: '游击将军考官', hp: 36000, reward: '攻击 +150 / 生命 +1300' },
-  { name: '游击将军', cap: 60, exam: '参将考官', hp: 120000, reward: '攻击 +320 / 生命 +2800' },
-  { name: '参将', cap: 75, exam: '副总兵考官', hp: 360000, reward: '攻击 +650 / 生命 +5500' },
-  { name: '副总兵', cap: 90, exam: '镇国大将军考官', hp: 950000, reward: '攻击 +1300 / 生命 +11000' }
+  { name: '新兵', cap: 10, exam: '百户考官', hp: 600, rewardAtk: 10, rewardHp: 80 },
+  { name: '百户', cap: 30, exam: '千总考官', hp: 2500, rewardAtk: 30, rewardHp: 300 },
+  { name: '千总', cap: 50, exam: '游击将军考官', hp: 10000, rewardAtk: 80, rewardHp: 800 },
+  { name: '游击将军', cap: 80, exam: '镇国大将军考官', hp: 40000, rewardAtk: 200, rewardHp: 2500 },
+  { name: '镇国大将军', cap: 100, exam: null }
 ];
+function xpNeed(level) {
+  const lv = Math.max(1, Math.floor(level));
+  if (lv >= 100) return 0;
+  if (lv <= 20) return lv * 50;
+  if (lv <= 50) return lv * 120 + (lv - 20) ** 2 * 15;
+  return lv * 300 + (lv - 50) ** 2 * 40;
+}
 
 export function setupTrainingExam(app, game) {
   if (!game || document.getElementById('trainui')) return;
   let tier = 1;
   let exam = null;
-  let selectedRank = 0;
+  let rankIndex = 0;
   let rank = RANKS[0];
+  let level = 1;
+  let xp = 0;
+  let cap = RANKS[0].cap;
   let bookPage = 1;
   let currentPanel = null;
   const learned = new Set();
@@ -39,6 +48,7 @@ export function setupTrainingExam(app, game) {
   .wx .focus{display:none!important}
   .wx .hint{display:none!important}
   .wx .health{display:none!important}
+  .wx .boss{display:none!important}
   #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
   #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0008}
   #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
@@ -95,6 +105,17 @@ export function setupTrainingExam(app, game) {
     padding:14px 26px;box-shadow:0 0 40px #ffb52a99;opacity:0;transition:opacity .18s,transform .18s}
   #oneShotBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #oneShotBanner small{display:block;font-size:12px;color:#ffe9b0;margin-top:5px;font-weight:500}
+  #trainXp{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(54vw,680px);z-index:9999;pointer-events:none;font-family:system-ui,"Noto Serif SC",serif}
+  #trainXp .xpTop{display:flex;justify-content:space-between;font-size:11px;color:#f2dfae;text-shadow:0 1px 3px #000;margin-bottom:4px}
+  #trainXp .xpTrack{height:16px;background:#19130be8;border:1px solid #8b6a35;border-radius:9px;overflow:hidden;box-shadow:0 2px 10px #0008}
+  #trainXp .xpFill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#c9a23a,#ffe79a,#c9a23a);box-shadow:0 0 12px #ffd86b88;transition:width .25s}
+  #trainXp.max .xpTrack{border-color:#ffe08a;box-shadow:0 0 18px #ffd15a99,0 0 4px #fff8 inset;animation:xpPulse 1.1s ease-in-out infinite}
+  #trainXp.max .xpFill{width:100%!important;background:linear-gradient(90deg,#ffe08a,#fff6c9,#ffd15a)}
+  #trainXp.max .xpTop{color:#ffe08a;text-shadow:0 0 12px #ffb52a}
+  @keyframes xpPulse{0%,100%{box-shadow:0 0 12px #ffd15a66}50%{box-shadow:0 0 28px #ffe08acc,0 0 8px #fff6c9}}
+  .npctag.needbreak{border-color:#ffd15a!important;color:#fff3c4!important;background:#4a2d08f2!important;box-shadow:0 0 18px #ffbd3d,0 0 5px #fff1b0 inset!important;animation:tagPulse .9s ease-in-out infinite}
+  .npctag.needbreak::after{content:" 突破";color:#ffe08a;font-weight:700}
+  @keyframes tagPulse{0%,100%{box-shadow:0 0 10px #ffbd3d88}50%{box-shadow:0 0 26px #ffd15aee}}
   `;
   document.head.appendChild(style);
 
@@ -104,7 +125,7 @@ export function setupTrainingExam(app, game) {
     <div class="card">
       <h3>练功房</h3>
       <div class="sub">校内演武 · 独立实例</div>
-      <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
+      <div class="rank"><span>等级</span><b id="trainLevel">Lv.1 / 10</b></div>
       <div class="rank"><span>官职</span><b id="trainRank">新兵</b></div>
       <div class="rank"><span>金币</span><b id="trainGold">0</b></div>
       <div class="rank"><span>杀敌</span><b id="trainKills">0</b></div>
@@ -117,6 +138,11 @@ export function setupTrainingExam(app, game) {
       <div class="msg" id="trainMsg">找 NPC 交互</div>
     </div>`;
   document.body.appendChild(ui);
+
+  const xpBar = document.createElement('div');
+  xpBar.id = 'trainXp';
+  xpBar.innerHTML = '<div class="xpTop"><span id="xpLv">Lv.1</span><span id="xpVal">0 / 50</span></div><div class="xpTrack"><i class="xpFill" id="xpFill"></i></div>';
+  document.body.appendChild(xpBar);
 
   const modal = document.createElement('div');
   modal.id = 'trainModal';
@@ -134,11 +160,13 @@ export function setupTrainingExam(app, game) {
   document.body.appendChild(respawnEl);
   let respawnT = 0;
   let respawnAt = null;
+  let bossHitCd = 0;
 
   // 训练房死亡：不走 Long Wind 的失败运镜/迷雾/重开，原地倒计时复活
   if (game.director) game.director.onPlayerDeath = () => {};
   bus.on('player:death', () => {
     if (respawnT > 0) return;
+    if (exam?.active) endExam(false);
     respawnAt = { x: game.player.pos.x, z: game.player.pos.z, yaw: game.player.yaw };
     respawnT = 5;
     respawnEl.style.display = 'block';
@@ -167,6 +195,45 @@ export function setupTrainingExam(app, game) {
   function setGold(v) {
     window.__trainingGold = Math.max(0, Math.round(v));
     ui.querySelector('#trainGold').textContent = window.__trainingGold.toLocaleString();
+  }
+  let capNoticeShown = false;
+  function atCap() { return level >= cap; }
+  function syncXp() {
+    const at = atCap();
+    ui.querySelector('#trainLevel').textContent = `Lv.${level} / ${cap}`;
+    const need = xpNeed(level);
+    const fill = xpBar.querySelector('#xpFill');
+    xpBar.classList.toggle('max', at);
+    if (at) {
+      fill.style.width = '100%';
+      xpBar.querySelector('#xpLv').textContent = `Lv.${level} · MAX`;
+      xpBar.querySelector('#xpVal').textContent = rank.exam ? '需突破晋级' : '已满级';
+    } else {
+      fill.style.width = `${need ? Math.min(100, (xp / need) * 100) : 0}%`;
+      xpBar.querySelector('#xpLv').textContent = `Lv.${level}`;
+      xpBar.querySelector('#xpVal').textContent = `${xp} / ${need}`;
+    }
+    const tag = [...document.querySelectorAll('.npctag')].find((el) => el.textContent.includes('考官'));
+    if (tag) tag.classList.toggle('needbreak', at && !!rank.exam);
+    if (at && rank.exam && !capNoticeShown) {
+      capNoticeShown = true;
+      uiMsg.textContent = '等级已满，点考官突破晋级';
+    }
+    if (!at) capNoticeShown = false;
+  }
+  function addPlayerXp(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!n) return;
+    if (atCap()) { xp = 0; syncXp(); return; }
+    xp += n;
+    while (!atCap() && level < 100) {
+      const need = xpNeed(level);
+      if (xp < need) break;
+      xp -= need;
+      level += 1;
+      if (atCap() || level >= 100) { xp = 0; break; }
+    }
+    syncXp();
   }
   function bookStats() {
     let attack = 0, speed = 0;
@@ -400,13 +467,18 @@ export function setupTrainingExam(app, game) {
 
   function openExam() {
     currentPanel = 'exam';
-    openModal('考官', '选择官职考核');
+    openModal('考官', '当前瓶颈考核');
+    const can = atCap() && !exam?.active && !!rank.exam;
     let html = '';
-    RANKS.forEach((r, i) => {
-      html += `<div class="row"><div><div class="rt">${r.exam}</div><div class="rs">Lv.${r.cap} · HP ${r.hp.toLocaleString()} · ${r.reward}</div></div><button data-exam="${i}" ${exam?.active ? 'disabled' : ''}>挑战</button></div>`;
-    });
+    if (!rank.exam) {
+      html = '<div class="note">已至最高官职，无需再突破。</div>';
+    } else {
+      html += `<div class="row"><div><div class="rt">${rank.exam}</div><div class="rs">瓶颈 Lv.${cap} · HP ${rank.hp.toLocaleString()}<br>突破奖励：攻击 +${rank.rewardAtk} / 生命 +${rank.rewardHp}</div></div><button data-exam="1" ${can ? '' : 'disabled'}>${atCap() ? '挑战' : '等级不足'}</button></div>`;
+      if (!atCap()) html += `<div class="note" style="font-size:11px;color:#a9977c">达到 Lv.${cap} 后才能挑战本阶考官。</div>`;
+    }
     mBody.innerHTML = html;
-    mBody.querySelectorAll('[data-exam]').forEach((b) => b.onclick = () => { startExam(Number(b.dataset.exam)); closeModal(); });
+    const btn = mBody.querySelector('[data-exam]');
+    if (btn) btn.onclick = () => { if (can) { startExam(); closeModal(); } };
   }
 
   const panels = { book: openBook, gamble: openGamble, silver: openSilver, exam: openExam };
@@ -426,37 +498,68 @@ export function setupTrainingExam(app, game) {
       o.material = Array.isArray(o.material) ? next : next[0];
     });
   }
-  function startExam(index = selectedRank) {
-    if (exam?.active) return;
-    selectedRank = Math.max(0, Math.min(RANKS.length - 1, index));
-    rank = RANKS[selectedRank];
+  function startExam() {
+    if (exam?.active || !rank.exam) return;
+    if (!atCap()) { uiMsg.textContent = `需要达到 Lv.${cap} 才能挑战考官`; return; }
     for (const e of game.enemies) if (e.active && e.__economy) e.despawn();
-    const boss = game.spawnEnemy('swordmaster', 0, -3.8, Math.PI, { name: rank.exam, sub: `Lv.${rank.cap} 突破` });
+    // 练功房波次里预生成的剑客会占住池子，先清掉再生成考官
+    for (const e of game.enemies) if (e.active && e.kind === 'swordmaster' && !e.__exam) e.despawn();
+    const boss = game.spawnEnemy('swordmaster', 0, -2.2, Math.PI, { name: rank.exam, sub: `Lv.${cap} 突破` });
     if (!boss) { uiMsg.textContent = '考官刷新失败'; return; }
     boss.maxHp = boss.hp = rank.hp;
     boss.__exam = true;
+    // 不从玩家普通挥砍结算硬直；仅保留扣血，避免被连续打断无法追击
+    boss.team = 0;
+    boss.onHit = function (hit) {
+      this.hp = Math.max(0, this.hp - (hit.damage || 0));
+      this.emitState?.();
+      return this.hp <= 0 ? 'kill' : null;
+    };
+    // 追着玩家打，但伤害/冷却压低，保证自动战斗有来有回
+    boss.K = { ...boss.K, dmgMul: 0.35, cooldown: [2.2, 3.6], circle: [1.9, 2.9], blockChance: 0, parryChance: 0 };
     tintBoss(boss);
-    game.player.invulnerable = true;
+    game.player.invulnerable = false;
+    window.__trainingExamBoss = boss;
     exam = { active: true, boss };
     bossBar.style.display = 'block';
     giveup.style.display = 'block';
-    uiMsg.textContent = `击败【${rank.exam}】晋升`;
+    uiMsg.textContent = `击败【${rank.exam}】突破 Lv.${cap} 瓶颈`;
     app.__exam = exam;
   }
   function endExam(success) {
     if (!exam?.active) return;
+    const cleared = rank;
     if (success) {
-      rank = RANKS[Math.min(RANKS.length - 1, selectedRank + 1)];
-      selectedRank = Math.min(selectedRank + 1, RANKS.length - 1);
-      uiMsg.textContent = `晋升【${rank.name}】 · 解锁 ${rank.cap} 级上限`;
-    } else uiMsg.textContent = '已放弃，考官离场';
+      // 给突破奖励，再解锁下一等级上限
+      if (cleared.rewardAtk) {
+        killState.extras.attack += cleared.rewardAtk;
+        window.__trainingMaxHpBonus = (window.__trainingMaxHpBonus || 0) + cleared.rewardHp;
+        game.player.maxHp += cleared.rewardHp;
+        game.player.hp = game.player.maxHp;
+      }
+      if (rankIndex < RANKS.length - 1) {
+        rankIndex += 1;
+        rank = RANKS[rankIndex];
+        cap = rank.cap;
+        xp = 0;
+        capNoticeShown = false;
+        uiMsg.textContent = `突破成功：${cleared.exam} · 解锁 Lv.${cap} 上限`;
+      } else {
+        uiMsg.textContent = '已至最高官职';
+      }
+    } else {
+      uiMsg.textContent = '挑战失败，考官离场';
+    }
     try { exam.boss?.despawn(); } catch { /* ignore */ }
     exam.active = false;
     game.player.invulnerable = false;
+    window.__trainingExamBoss = null;
     bossBar.style.display = 'none';
     giveup.style.display = 'none';
     app.__exam = null;
     syncStats();
+    syncXp();
+    dispatchEvent(new CustomEvent('training:respawn-economy'));
   }
 
   giveup.onclick = () => endExam(false);
@@ -482,6 +585,20 @@ export function setupTrainingExam(app, game) {
       if (!exam?.active) return;
       const b = exam.boss;
       const alive = b && b.alive && b.active;
+      const P = game.player;
+      if (alive && P?.alive && !P.invulnerable) {
+        bossHitCd -= dt;
+        const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 3.0 && bossHitCd <= 0) {
+          bossHitCd = 1.6;
+          P.onHurt({
+            damage: 6,
+            dirX: dx / (d || 1), dirZ: dz / (d || 1),
+            heavy: false, knockdown: false, noStagger: true
+          });
+        }
+      }
       const pct = alive ? Math.max(0, b.hp) / b.maxHp : 0;
       bossFill.style.width = `${(pct * 100).toFixed(1)}%`;
       bossHp.textContent = `${Math.max(0, Math.ceil(alive ? b.hp : 0))} / ${b.maxHp}`;
@@ -496,6 +613,7 @@ export function setupTrainingExam(app, game) {
   });
   addEventListener('training:kill', (ev) => {
     window.__trainingKills = ev.detail?.kills || window.__trainingKills;
+    addPlayerXp(ev.detail?.exp || 0);
     syncStats();
     if (currentPanel === 'gamble') {
       const note = mBody.querySelector('.note');
@@ -506,5 +624,8 @@ export function setupTrainingExam(app, game) {
 
   setGold(window.__trainingGold);
   syncStats();
+  syncXp();
+  setTimeout(syncXp, 2200);
+  window.__trainingDebug = { addXp: addPlayerXp, getLevel: () => level, getCap: () => cap, startExam, endExam };
   uiMsg.textContent = '书童、赌狗、考官、饷银在墙边';
 }

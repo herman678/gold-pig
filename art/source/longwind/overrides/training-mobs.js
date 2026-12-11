@@ -7,9 +7,9 @@ const SPOTS = [
   [-0.45, -0.4], [0, -0.2], [0.45, -0.4], [-0.25, 0.15], [0.25, 0.15]
 ];
 const TIERS = {
-  1: { hp: 80, gold: 20, dmg: 1 },
-  2: { hp: 650, gold: 50, dmg: 2 },
-  3: { hp: 4200, gold: 120, dmg: 3 }
+  1: { hp: 80, gold: 15, exp: 10, dmg: 1 },
+  2: { hp: 650, gold: 60, exp: 40, dmg: 2 },
+  3: { hp: 4200, gold: 250, exp: 150, dmg: 3 }
 };
 let tier = 1;
 let barStyleDone = false;
@@ -92,6 +92,7 @@ export async function spawnTrainingMobs(game) {
   function tune(e, cfg) {
     e.hp = e.maxHp = cfg.hp;
     e.__baseGold = cfg.gold;
+    e.__baseExp = cfg.exp;
     e.__economy = true;
     e.__gold = Math.max(1, Math.round(cfg.gold * (1 + (Number(window.__trainingGoldBonus) || 0))));
     e.__dmg = cfg.dmg;
@@ -210,7 +211,7 @@ export async function spawnTrainingMobs(game) {
     window.__trainingKills = (window.__trainingKills || 0) + 1;
     popGold(game, e, amount);
     dispatchEvent(new CustomEvent('training:gold', { detail: { amount, total } }));
-    dispatchEvent(new CustomEvent('training:kill', { detail: { kills: window.__trainingKills } }));
+    dispatchEvent(new CustomEvent('training:kill', { detail: { kills: window.__trainingKills, exp: e.__baseExp || 0 } }));
     if (!e.__respawnTimer) {
       e.__respawnTimer = setTimeout(() => {
         e.__respawnTimer = 0;
@@ -224,6 +225,17 @@ export async function spawnTrainingMobs(game) {
   });
 
   // 档位切换：改 HP/金币/伤害
+  addEventListener('training:respawn-economy', () => {
+    const cfg = TIERS[tier] || TIERS[1];
+    for (const e of list) {
+      if (!e.__economy || e.active) continue;
+      const a = e.__anchor || { x: 0, z: 0 };
+      e.spawn(a.x, a.z, 0);
+      e.__economy = true;
+      e.__anchor = { x: a.x, z: a.z };
+      tune(e, cfg);
+    }
+  });
   addEventListener('training:tier', (ev) => {
     tier = Number(ev.detail?.tier) || 1;
     const cfg = TIERS[tier] || TIERS[1];
@@ -248,6 +260,16 @@ export async function spawnTrainingMobs(game) {
         posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false, economy: true
       });
     }
+  }
+  function hitExamBoss() {
+    const b = window.__trainingExamBoss;
+    const P = game.player;
+    if (!b || !b.active || !b.alive || !P?.alive) return;
+    const dx = b.pos.x - P.pos.x, dz = b.pos.z - P.pos.z;
+    if (dx * dx + dz * dz > 3.6 * 3.6) return;
+    b.hp = Math.max(0, b.hp - (20 + (Number(window.__trainingAttackBonus) || 0)));
+    b.emitState?.();
+    if (b.hp <= 0) b.die?.(0, 0, 0);
   }
   game.app.add({
     update(dt) {
@@ -314,26 +336,38 @@ export async function spawnTrainingMobs(game) {
       const atkInterval = 0.62 / Math.max(0.45, 1 + (Number(window.__trainingSpeedBonus) || 0) * 2);
       if (atkTick >= atkInterval) {
         atkTick = 0;
-        let near = null, best = 3.2 * 3.2;
-        for (const e of list) {
-          if (!e.active || !e.alive) continue;
-          const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < best) { best = d2; near = e; }
-        }
-        if (near && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
-          // 自动面向最近目标，保证自动攻击能打中
-          P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
-          try {
-            P.startAttack('attack1');
-            setTimeout(aoeAll, 180);
-          } catch { /* ignore transient state */ }
+        const eb = window.__trainingExamBoss;
+        if (eb && eb.active && eb.alive) {
+          // 考官 BOSS 优先：靠近后自动出刀，不再打经济兵
+          const dx = P.pos.x - eb.pos.x, dz = P.pos.z - eb.pos.z;
+          if (dx * dx + dz * dz <= 3.6 * 3.6 && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
+            P.yaw = Math.atan2(eb.pos.x - P.pos.x, eb.pos.z - P.pos.z);
+            try { P.startAttack('attack1'); } catch { /* ignore */ }
+          }
+        } else {
+          let near = null, best = 3.2 * 3.2;
+          for (const e of list) {
+            if (!e.active || !e.alive) continue;
+            const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < best) { best = d2; near = e; }
+          }
+          if (near && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
+            // 自动面向最近目标，保证自动攻击能打中
+            P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
+            try {
+              P.startAttack('attack1');
+              setTimeout(aoeAll, 180);
+            } catch { /* ignore transient state */ }
+          }
         }
       }
 
       if (tick < 1.2) return;
       tick = 0;
       if (P.invulnerable) return;
+      // 考官 BOSS 由自身 AI 追击玩家；经济兵不再在 BOSS 战期间造成伤害
+      if (window.__trainingExamBoss?.active) return;
       for (const e of list) {
         if (!e.active || !e.alive) continue;
         const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z;
