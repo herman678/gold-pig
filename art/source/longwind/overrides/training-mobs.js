@@ -77,13 +77,23 @@ export async function spawnTrainingMobs(game) {
     await new Promise((r) => setTimeout(r, 80));
   }
 
-  // 死亡结算：直接加金币
+  // 死亡结算：直接加金币，并定时原地复活继续刷
   bus.on('enemy:death', ({ id }) => {
     const e = list.find((x) => x.id === id);
     if (!e || !e.__gold) return;
     const total = (window.__trainingGold || 0) + e.__gold;
     window.__trainingGold = total;
     dispatchEvent(new CustomEvent('training:gold', { detail: { amount: e.__gold, total } }));
+    if (!e.__respawnTimer) {
+      e.__respawnTimer = setTimeout(() => {
+        e.__respawnTimer = 0;
+        if (!e.__anchor) return;
+        const { x, z } = e.__anchor;
+        try { e.despawn(); } catch { /* ignore */ }
+        e.spawn(x, z, Math.atan2(-x, -z));
+        tune(e, TIERS[tier] || TIERS[1]);
+      }, 3500);
+    }
   });
 
   // 档位切换：改 HP/金币/伤害

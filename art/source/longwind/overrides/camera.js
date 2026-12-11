@@ -106,6 +106,8 @@ export class CombatCamera {
       f.lookAt(num('tx', 0), num('ty', 1.2), num('tz', -3));
       f.fov = num('fov', 55); f.updateProjectionMatrix();
       f.updateMatrixWorld();
+      // 固定镜头朝向 -z；W 必须沿屏幕正上方走，不能沿太阳方位斜着走
+      this.yaw = this.yawT = Math.PI;
       return;
     }
 
