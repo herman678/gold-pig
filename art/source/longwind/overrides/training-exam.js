@@ -69,6 +69,19 @@ export function setupTrainingExam(app, game) {
   #trainModal .tabs button:disabled{opacity:.35;cursor:default}
   #trainModal .mmsg{margin-top:9px;color:#ffd77a;font-size:11px;min-height:14px}
   #trainModal .note{font-size:12px;color:#ffd77a;margin:6px 0 10px;line-height:1.7}
+  #trainModal .booknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px}
+  #trainModal .booknav b{font-size:12px;color:#ffd77a;font-weight:600;text-align:center;flex:1}
+  #trainModal .booknav button{width:28px;height:28px;border:1px solid #5d4528;background:#1b130b;color:#d8c39a;border-radius:4px;font-size:17px;cursor:pointer}
+  #trainModal .booknav button:disabled{opacity:.3;cursor:default}
+  #trainModal .bookgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  #trainModal .bookcard{min-height:88px;padding:7px 6px;border:1px solid #4c3a22;background:#181008;border-radius:6px;color:#c8b38d;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+  #trainModal .bookcard .bn{font-size:10px;line-height:1.25;color:#e4c074}
+  #trainModal .bookcard .bs{font-size:9px;line-height:1.3;color:#9d8b6b}
+  #trainModal .bookcard.next{border-color:#d0a24a;background:#3a280f;box-shadow:0 0 10px #b9852c55}
+  #trainModal .bookcard.done{opacity:.48;cursor:default}
+  #trainModal .bookcard.locked{opacity:.35;cursor:default}
+  #trainModal .bookcard.study{border-color:#8b6a35;background:#24170d;justify-content:center;text-align:center}
+  #trainModal .bookcard.study .bn{color:#ffd77a;font-size:11px}
   `;
   document.head.appendChild(style);
 
@@ -149,22 +162,31 @@ export function setupTrainingExam(app, game) {
     bookPage = page;
     const def = BOOK_PAGES[page - 1];
     const next = def.books.find((b) => !learned.has(b.key)) || null;
-    openModal('书童', `读书 · 第 ${page} / ${BOOK_PAGES.length} 页`);
-    let tabs = '<div class="tabs">';
-    for (const p of BOOK_PAGES) tabs += `<button data-page="${p.page}" class="${p.page === page ? 'on' : ''}" ${pageUnlocked(p.page) ? '' : 'disabled'}>${p.page}</button>`;
-    tabs += '</div>';
-    let html = tabs + `<div class="note">${def.name}<br><span style="color:#a9977c;font-size:10px">${def.note || ''}</span></div>`;
+    openModal('书童', '读书 · 学习');
+    const prevOk = page > 1;
+    const nextPageOk = page < BOOK_PAGES.length && def.books.every((b) => learned.has(b.key));
+    let html = `<div class="booknav"><button id="bookPrev" ${prevOk ? '' : 'disabled'}>‹</button><b>${def.name}</b><button id="bookNext" ${nextPageOk ? '' : 'disabled'}>›</button></div>`;
+    html += '<div class="bookgrid">';
     for (const b of def.books) {
       const got = learned.has(b.key);
       const isNext = next && b.key === next.key;
       const stat = b.stat === 'attack' ? `攻击 +${b.value}` : `攻速 +${b.value.toFixed(2)}`;
-      html += `<div class="row"><div><div class="rt">${b.name}</div><div class="rs">${stat} · ${got ? '已读' : `${b.cost} 金`}</div></div><button data-book="${b.key}" ${got || !isNext ? 'disabled' : ''}>${got ? '已读' : isNext ? '读书' : '未解锁'}</button></div>`;
+      const cls = got ? 'done' : isNext ? 'next' : 'locked';
+      html += `<button class="bookcard ${cls}" data-book="${b.key}" ${got || !isNext ? 'disabled' : ''}><span class="bn">${b.name}</span><span class="bs">${stat}<br>${got ? '已读' : isNext ? `${b.cost} 金` : '未解锁'}</span></button>`;
     }
-    const bs = bookStats();
-    html += `<div class="mmsg">攻击加成 +${bs.attack} · 攻速 +${bs.speed.toFixed(2)} · 已读 ${learned.size} / 48</div>`;
+    const pageLeft = def.books.filter((b) => !learned.has(b.key)).length;
+    html += `<button class="bookcard study" id="studyAll" ${pageLeft === 0 ? 'disabled' : ''}><span class="bn">一键学习</span><span class="bs">${pageLeft === 0 ? '本页已学完' : `本页剩余 ${pageLeft} 本`}</span></button>`;
+    html += '</div>';
     mBody.innerHTML = html;
-    mBody.querySelectorAll('[data-page]').forEach((b) => b.onclick = () => openBook(Number(b.dataset.page)));
-    mBody.querySelectorAll('[data-book]').forEach((b) => b.onclick = () => buyBook(b.dataset.book, page));
+    mBody.querySelector('#bookPrev').onclick = () => openBook(page - 1);
+    mBody.querySelector('#bookNext').onclick = () => { if (nextPageOk) openBook(page + 1); };
+    mBody.querySelectorAll('[data-book]').forEach((el) => {
+      el.onclick = () => {
+        if (el.disabled) return;
+        buyBook(el.dataset.book, page);
+      };
+    });
+    mBody.querySelector('#studyAll').onclick = () => studyAll(page);
   }
   function buyBook(key, page) {
     const def = BOOK_PAGES[page - 1];
@@ -177,6 +199,23 @@ export function setupTrainingExam(app, game) {
     uiMsg.textContent = `读书：${next.name}`;
     openBook(page);
     mMsg.textContent = '读书完成';
+  }
+  function studyAll(page) {
+    const def = BOOK_PAGES[page - 1];
+    let count = 0, spent = 0;
+    while (true) {
+      const next = def.books.find((b) => !learned.has(b.key));
+      if (!next || window.__trainingGold < next.cost) break;
+      setGold(window.__trainingGold - next.cost);
+      learned.add(next.key);
+      spent += next.cost; count++;
+    }
+    syncStats();
+    openBook(page);
+    if (count) {
+      uiMsg.textContent = `一键学习 ${count} 本`;
+      mMsg.textContent = `学习 ${count} 本，消耗 ${spent} 金`;
+    } else mMsg.textContent = '金币不足，无法继续学习';
   }
 
   function applyKillEffect(effect) {
