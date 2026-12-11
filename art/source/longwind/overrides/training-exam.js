@@ -526,7 +526,7 @@ export function setupTrainingExam(app, game) {
       return this.hp <= 0 ? 'kill' : null;
     };
     // 追着玩家打，但伤害/冷却压低，保证自动战斗有来有回
-    boss.K = { ...boss.K, dmgMul: 0.35, cooldown: [2.2, 3.6], circle: [1.9, 2.9], blockChance: 0, parryChance: 0 };
+    boss.K = { ...boss.K, dmgMul: 0.35, cooldown: [1.2, 2.0], circle: [1.2, 1.7], strafe: 0, blockChance: 0, parryChance: 0 };
     tintBoss(boss);
     game.player.invulnerable = false;
     window.__trainingExamBoss = boss;
@@ -597,6 +597,16 @@ export function setupTrainingExam(app, game) {
       const b = exam.boss;
       const alive = b && b.alive && b.active;
       const P = game.player;
+      if (alive && P?.alive) {
+        const adx = P.pos.x - b.pos.x, adz = P.pos.z - b.pos.z;
+        const ad = Math.hypot(adx, adz) || 1;
+        if (ad > 1.45) {
+          const step = Math.min(ad - 1.35, 2.6 * dt);
+          b.pos.x += (adx / ad) * step;
+          b.pos.z += (adz / ad) * step;
+          b.faceTowards?.(P.pos.x, P.pos.z, 10, dt);
+        }
+      }
       if (alive && P?.alive && !P.invulnerable) {
         bossHitCd -= dt;
         const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
