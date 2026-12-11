@@ -275,10 +275,11 @@ export class Game {
     assignSlots(this.enemies, sunH + wrapAngle(this.camera.heading - sunH) * 0.1);
     const ctx = this._ctx ??= { player: P, rng: this.rng, now: 0, coordinator: this.coordinator, onPhase: (e, n) => this._phase(e, n) };
     ctx.now = this.time;
-    for (const e of this.enemies) if (e.active) think(e, dt, ctx);
+    for (const e of this.enemies) if (e.active && !e.__npc) think(e, dt, ctx);
+    for (const e of this.enemies) if (e.active && e.__npc) e.vel.set(0, 0, 0);
     // head/spine aim (animator look-at layer): the hero watches his lock or swing target, bandits watch the hero
     P.lookTarget = P.lock?.alive ? P.lock : P.attackTarget?.alive && P.state === 'attack' ? P.attackTarget : null;
-    for (const e of this.enemies) if (e.active) e.lookTarget = e.alive && P.alive && e.distTo(P) < 30 ? P : null;
+    for (const e of this.enemies) if (e.active && !e.__npc) e.lookTarget = e.alive && P.alive && e.distTo(P) < 30 ? P : null;
 
     // --- physics
     P.integrate(dt);

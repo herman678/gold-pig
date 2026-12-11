@@ -31,6 +31,10 @@ function makeFloat() {
       .npctag b{display:block;color:#ffd77a;font:700 11px "Noto Serif SC",serif}
       .npctag span{display:block;color:#c8b38d;font:10px system-ui,serif;margin-top:1px}
       .npctag:hover{border-color:#ffd77a;background:#24170df2}
+      .wx .health{display:none!important}
+      .playerhp{position:fixed;left:0;top:0;width:72px;height:7px;z-index:17;pointer-events:none;transform:translate(-50%,-50%);
+        background:#0c0806e8;border:1px solid #6b3b2a;border-radius:4px;box-shadow:0 2px 5px #000a;display:none}
+      .playerhp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5b9c45,#a8d86b);border-radius:3px}
     `;
     document.head.appendChild(s);
   }
@@ -137,6 +141,7 @@ export async function spawnTrainingMobs(game) {
     e.holdUntil = 1e9;
     e.active = true;
     e.alive = true;
+    e.__npc = true;
     e.group.visible = true;
     try { e.ch.sword.setDrawn(false); } catch { /* ignore */ }
     try { e.anim.setArmed?.(false); } catch { /* ignore */ }
@@ -157,6 +162,13 @@ export async function spawnTrainingMobs(game) {
     document.body.appendChild(tag);
     npcTags.push({ e, tag, x: d.x, z: d.z });
   }
+
+  // 玩家头顶血条（替换左下角原生血条）
+  const playerBar = document.createElement('div');
+  playerBar.className = 'playerhp';
+  playerBar.innerHTML = '<i></i>';
+  document.body.appendChild(playerBar);
+  const playerFill = playerBar.firstElementChild;
 
   bus.on('enemy:death', ({ id }) => {
     const e = list.find((x) => x.id === id);
@@ -223,6 +235,17 @@ export async function spawnTrainingMobs(game) {
       // 头顶固定血条
       const cam = game.app.camera;
       if (cam && v) {
+        // 玩家头顶血条
+        if (P.alive) {
+          v.set(P.pos.x, P.pos.y + 1.7, P.pos.z).project(cam);
+          if (v.z >= -1 && v.z <= 1) {
+            playerBar.style.display = 'block';
+            playerBar.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+            playerBar.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+            playerFill.style.width = `${Math.max(0, Math.min(1, P.hp / P.maxHp)) * 100}%`;
+            playerFill.style.background = P.hp / P.maxHp < 0.3 ? 'linear-gradient(90deg,#b33b28,#e06a3a)' : 'linear-gradient(90deg,#5b9c45,#a8d86b)';
+          } else playerBar.style.display = 'none';
+        } else playerBar.style.display = 'none';
         for (const e of list) {
           const bar = e.__bar;
           if (!bar) continue;
