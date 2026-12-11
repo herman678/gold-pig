@@ -263,6 +263,7 @@ export async function spawnTrainingMobs(game) {
   let atkTick = 0;
   let autoComboIdx = 0;
   const AUTO_COMBO = ['attack1', 'attack2', 'attack3', 'attack4'];
+  const AUTO_INTERVAL = 1.0;
   const v = new THREE.Vector3();
   const hitP = new THREE.Vector3();
 
@@ -360,14 +361,13 @@ export async function spawnTrainingMobs(game) {
         }
       }
       // 近身自动攻击：不用鼠标点，靠近就自动出刀
-      const atkInterval = 0.62 / Math.max(0.45, 1 + (Number(window.__trainingSpeedBonus) || 0) * 2);
-      if (atkTick >= atkInterval) {
+      if (atkTick >= AUTO_INTERVAL) {
         atkTick = 0;
         const eb = window.__trainingExamBoss;
         if (eb && eb.active && eb.alive) {
           // 考官 BOSS 优先：靠近后自动出刀，不再打经济兵
           const dx = P.pos.x - eb.pos.x, dz = P.pos.z - eb.pos.z;
-          if (dx * dx + dz * dz <= 3.6 * 3.6 && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
+          if (dx * dx + dz * dz <= 3.6 * 3.6 && !P.invulnerable) {
             P.yaw = Math.atan2(eb.pos.x - P.pos.x, eb.pos.z - P.pos.z);
             try { P.startAttack(AUTO_COMBO[autoComboIdx++ % AUTO_COMBO.length]); } catch { /* ignore */ }
           }
@@ -379,7 +379,7 @@ export async function spawnTrainingMobs(game) {
             const d2 = dx * dx + dz * dz;
             if (d2 < best) { best = d2; near = e; }
           }
-          if (near && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
+          if (near && !P.invulnerable) {
             // 自动面向最近目标，保证自动攻击能打中
             P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
             try {
