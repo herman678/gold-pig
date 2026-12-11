@@ -110,36 +110,8 @@ export async function createTrainingProps(app) {
   desk(-6.3, -7.4, 'book');
   desk(-2.1, -7.4, 'dice');
 
-  // ---------------- 回城光圈
-  {
-    const px = -3.8, pz = 3.6, py = y0(px, pz) + 0.03;
-    const portal = new THREE.Group();
-    portal.position.set(px, py, pz);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd47a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.18, 64), ringMat);
-    ring.rotation.x = -Math.PI / 2; portal.add(ring);
-    const discMat = new THREE.MeshBasicMaterial({ color: 0xffc85a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.94, 48), discMat);
-    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.01; portal.add(disc);
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd88a, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.98, 3.2, 32, 1, true), beamMat);
-    beam.position.y = 1.6; portal.add(beam);
-    const light = new THREE.PointLight(0xffcf72, 1.6, 6, 2); light.position.y = 0.8; portal.add(light);
-    app.scene.add(portal);
-    portal.traverse((o) => { if (o.isMesh) o.layers.set(LAYERS.WORLD); });
-    app.trainingPortal = { x: px, z: pz };
-    let pt = 0;
-    app.add({
-      update(dt) {
-        pt += dt;
-        portal.rotation.y += dt * 0.55;
-        const k = 0.5 + 0.5 * Math.sin(pt * 2.4);
-        ringMat.opacity = 0.62 + k * 0.3;
-        discMat.opacity = 0.1 + k * 0.12;
-        light.intensity = 1.1 + k * 1.1;
-      }
-    });
-  }
+  // 回城按钮由 DOM 标签负责，场景里不再放光圈
+  app.trainingPortal = { x: -3.8, z: 3.6 };
 
   app.scene.add(root);
 

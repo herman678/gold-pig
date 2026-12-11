@@ -1,6 +1,4 @@
 // 主城第一版 UI：安全区标识 + 回练功房光圈。
-import * as THREE from 'three';
-
 export function setupHome(app, game) {
   if (!game || document.getElementById('homeui')) return;
   game.__trainingAutoOnly = true;
@@ -42,13 +40,4 @@ export function setupHome(app, game) {
     location.href = `${location.pathname}?${q.toString()}`;
   };
 
-  // 场景中心加一层地光，让主城落点有明确的安全区标记
-  const geo = new THREE.RingGeometry(2.6, 3.0, 64);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffd47a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-  const ring3d = new THREE.Mesh(geo, mat);
-  ring3d.rotation.x = -Math.PI / 2;
-  ring3d.position.set(0, (app.world?.heightAt?.(0, 2.2) ?? 0) + 0.03, 2.2);
-  app.scene.add(ring3d);
-  let t = 0;
-  app.add({ update(dt) { t += dt; mat.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(t * 1.8)); } });
 }
