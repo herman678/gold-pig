@@ -112,5 +112,6 @@ http://127.0.0.1:4173/?level=training&fixed=1
 
 ## 手机测试链接
 
-https://herman678.github.io/liwang-demo/?level=training&fixed=1&q=low
+https://herman678.github.io/liwang-demo/?level=training&fixed=1&q=low&touch=0
+
 
