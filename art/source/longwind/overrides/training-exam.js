@@ -19,6 +19,8 @@ export function setupTrainingExam(app, game) {
   const style = document.createElement('style');
   style.textContent = `
   .wx .marks{display:none!important}
+  .wx .focus{display:none!important}
+  .wx .hint{display:none!important}
   #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
   #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0008}
   #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
