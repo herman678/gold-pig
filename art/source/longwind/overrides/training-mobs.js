@@ -35,6 +35,9 @@ function makeFloat() {
       .playerhp{position:fixed;left:0;top:0;width:72px;height:7px;z-index:17;pointer-events:none;transform:translate(-50%,-50%);
         background:#0c0806e8;border:1px solid #6b3b2a;border-radius:4px;box-shadow:0 2px 5px #000a;display:none}
       .playerhp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5b9c45,#a8d86b);border-radius:3px}
+      .npcPrompt{position:fixed;left:50%;bottom:104px;z-index:9999;transform:translateX(-50%);
+        background:#120d08ee;border:1px solid #8e6a34;border-radius:6px;padding:6px 14px;color:#ffd77a;
+        font:12px "Noto Serif SC",system-ui,serif;pointer-events:none;box-shadow:0 4px 16px #000a;display:none}
     `;
     document.head.appendChild(s);
   }
@@ -160,7 +163,7 @@ export async function spawnTrainingMobs(game) {
     tag.innerHTML = `<b>${d.name}</b>`;
     tag.onclick = () => window.__trainingOpen?.(d.panel);
     document.body.appendChild(tag);
-    npcTags.push({ e, tag, x: d.x, z: d.z });
+    npcTags.push({ e, tag, x: d.x, z: d.z, name: d.name, panel: d.panel });
   }
 
   // 玩家头顶血条（替换左下角原生血条）
@@ -169,6 +172,32 @@ export async function spawnTrainingMobs(game) {
   playerBar.innerHTML = '<i></i>';
   document.body.appendChild(playerBar);
   const playerFill = playerBar.firstElementChild;
+  const npcPrompt = document.createElement('div');
+  npcPrompt.className = 'npcPrompt';
+  document.body.appendChild(npcPrompt);
+
+  let nearNpc = null;
+  function openNpc(npc) { if (npc?.panel) window.__trainingOpen?.(npc.panel); }
+  addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0 || ev.target?.closest?.('.npctag')) return;
+    if (document.getElementById('trainModal') && !document.getElementById('trainModal').classList.contains('hidden')) return;
+    const cam = game.app?.camera;
+    if (!cam) return;
+    const cv = document.getElementById('c');
+    const rect = cv?.getBoundingClientRect?.();
+    if (!rect) return;
+    for (const npc of npcTags) {
+      const y = npc.e?.pos?.y ?? 0;
+      const pt = new THREE.Vector3(npc.x, y + 1.15, npc.z).project(cam);
+      if (pt.z < -1 || pt.z > 1) continue;
+      const sx = rect.left + (pt.x * 0.5 + 0.5) * rect.width;
+      const sy = rect.top + (-pt.y * 0.5 + 0.5) * rect.height;
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 90) { openNpc(npc); return; }
+    }
+  }, true);
+  addEventListener('keydown', (ev) => {
+    if (ev.code === 'KeyF' && nearNpc) { ev.preventDefault(); openNpc(nearNpc); }
+  });
 
   bus.on('enemy:death', ({ id }) => {
     const e = list.find((x) => x.id === id);
@@ -223,7 +252,21 @@ export async function spawnTrainingMobs(game) {
       tick += dt;
       atkTick += dt;
       const P = game.player;
-      if (!P || !P.alive) return;
+      if (!P || !P.alive) { npcPrompt.style.display = 'none'; return; }
+
+      nearNpc = null;
+      let bestNpc = 2.9 * 2.9;
+      for (const n of npcTags) {
+        const dx = P.pos.x - n.x, dz = P.pos.z - n.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestNpc) { bestNpc = d2; nearNpc = n; }
+      }
+      if (nearNpc) {
+        npcPrompt.style.display = 'block';
+        npcPrompt.textContent = `按 F 或点击 ${nearNpc.name} 交互`;
+      } else {
+        npcPrompt.style.display = 'none';
+      }
 
       // 经济怪站桩：受击/击退后拉回原位，但单位碰撞仍然存在
       for (const e of list) {
