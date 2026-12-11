@@ -1,4 +1,4 @@
-# Long Wind 练功房视觉底座（已保存）
+﻿# Long Wind 练功房视觉底座（已保存）
 
 ## 运行位置
 
@@ -13,15 +13,15 @@
 - `src/levels/index.js`：注册 `?level=training`
 - `src/game/camera.js`：新增 `?fixed=1` 固定镜头
 - `src/world/training-props.js`：兵器架、木人桩、香炉、沙袋、镇武馆牌匾（已删除地面金币堆）
-- `src/game/training-mobs.js`：5 只金色人形饷银怪，集中站桩、头顶血条、死亡掉金币、近身低伤害、靠近自动攻击
+- `src/game/training-mobs.js`：5 只金色人形饷银怪，集中站桩、头顶血条、死亡掉金币、近身低伤害、靠近自动攻击；被击退后钉回原位
 - `src/game/player.js`：经济怪伤害不打断动作、不后退
-- `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、金币显示
+- `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、金币显示；隐藏错位的 Long Wind 自带敌人标记
 - `src/game/input.js`：固定镜头场景禁用 pointer lock，HUD 鼠标可点
 - `src/game/game.js`：单位碰撞恢复（单位之间会互相挤开），边界/静态碰撞正常
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v9.patch`
-- 截图：`docs/screenshots/longwind-training-v9.png`
+- Patch：`art/source/longwind/training-room-v10.patch`
+- 截图：`docs/screenshots/longwind-training-v10.png`
 
 ## 启动
 
@@ -46,9 +46,9 @@ http://127.0.0.1:4173/?level=training&fixed=1
 
 | 档位 | 血量 | 金币 | 近身伤害 |
 |---|---:|---:|---:|
-| 1 级 | 260 | 20 | 1 |
-| 2 级 | 520 | 45 | 2 |
-| 3 级 | 900 | 90 | 3 |
+| 1 级 | 80 | 20 | 1 |
+| 2 级 | 650 | 50 | 2 |
+| 3 级 | 4200 | 120 | 3 |
 
 ## 当前状态
 
@@ -61,8 +61,8 @@ http://127.0.0.1:4173/?level=training&fixed=1
 - 5 只金色人形饷银怪集中在场中站桩，不走位
 - 靠近自动出刀，不需要手动点击
 - 玩家受经济怪攻击只掉血，不打断动作、不后退
-- 每只金币怪头顶固定血条
-- 击杀饷银怪直接加金币：1/2/3 档 = 20/45/90
+- 每只金币怪头顶固定血条（Long Wind 错位标记已隐藏）\n- 被击退后会钉回原位，不走位
+- 击杀饷银怪直接加金币：1/2/3 档 = 20/50/120
 - **单位碰撞恢复：单位之间会互相挤开；边界和静态碰撞正常**
 - 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
 - 固定镜头关闭 pointer lock，鼠标可以直接点 UI
@@ -76,6 +76,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 

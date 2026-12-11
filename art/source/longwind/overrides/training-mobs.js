@@ -7,9 +7,9 @@ const SPOTS = [
   [-1.25, -4.6], [0, -5.35], [1.25, -4.6], [-0.6, -6.45], [0.6, -6.45]
 ];
 const TIERS = {
-  1: { hp: 260, gold: 20, dmg: 1 },
-  2: { hp: 520, gold: 45, dmg: 2 },
-  3: { hp: 900, gold: 90, dmg: 3 }
+  1: { hp: 80, gold: 20, dmg: 1 },
+  2: { hp: 650, gold: 50, dmg: 2 },
+  3: { hp: 4200, gold: 120, dmg: 3 }
 };
 let tier = 1;
 let barStyleDone = false;
@@ -102,6 +102,13 @@ export async function spawnTrainingMobs(game) {
       atkTick += dt;
       const P = game.player;
       if (!P || !P.alive) return;
+
+      // 经济怪站桩：受击/击退后拉回原位，但单位碰撞仍然存在
+      for (const e of list) {
+        if (!e.active || !e.alive || !e.__anchor) continue;
+        e.pos.x = e.__anchor.x; e.pos.z = e.__anchor.z;
+        if (e.vel) { e.vel.x = 0; e.vel.z = 0; }
+      }
 
       // 头顶固定血条
       const cam = game.app.camera;
