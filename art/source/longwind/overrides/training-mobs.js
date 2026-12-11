@@ -207,8 +207,10 @@ export async function spawnTrainingMobs(game) {
     e.__gold = amount;
     const total = (window.__trainingGold || 0) + amount;
     window.__trainingGold = total;
+    window.__trainingKills = (window.__trainingKills || 0) + 1;
     popGold(game, e, amount);
     dispatchEvent(new CustomEvent('training:gold', { detail: { amount, total } }));
+    dispatchEvent(new CustomEvent('training:kill', { detail: { kills: window.__trainingKills } }));
     if (!e.__respawnTimer) {
       e.__respawnTimer = setTimeout(() => {
         e.__respawnTimer = 0;

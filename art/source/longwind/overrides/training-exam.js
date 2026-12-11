@@ -1,4 +1,8 @@
-// 练功房 UI：左侧状态、NPC 交互页、考官与饷银等级选择。
+// 练功房 UI：书童（6 页 48 本原版读书）、赌狗（原版杀敌抽奖）、考官、饷银等级。
+import { TRAINING_DATA } from './training-data.js';
+
+const BOOK_PAGES = TRAINING_DATA.BOOK_PAGES;
+const KS = TRAINING_DATA.KILLSHOP;
 const RANKS = [
   { name: '新兵', cap: 15, exam: '百户考官', hp: 2200, reward: '攻击 +25 / 生命 +200' },
   { name: '百户', cap: 30, exam: '千总考官', hp: 9500, reward: '攻击 +65 / 生命 +550' },
@@ -13,14 +17,25 @@ export function setupTrainingExam(app, game) {
   let tier = 1;
   let exam = null;
   let selectedRank = 0;
-  let bookLevel = 0;
   let rank = RANKS[0];
+  let bookPage = 1;
+  let currentPanel = null;
+  const learned = new Set();
+  const killState = {
+    kills: 0,
+    luckyUsed: false,
+    collected: KS.PAGE1.map(() => false),
+    bonuses: { gold: 0, kill: 0, crit: 0 },
+    extras: { attack: 0, speed: 0 }
+  };
+  let gamblePage = 1;
 
   const style = document.createElement('style');
   style.textContent = `
   .wx .marks{display:none!important}
   .wx .focus{display:none!important}
   .wx .hint{display:none!important}
+  .wx .health{display:none!important}
   #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:auto}
   #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0008}
   #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
@@ -37,18 +52,23 @@ export function setupTrainingExam(app, game) {
   #trainui .giveup{width:100%;margin-top:5px;padding:5px;background:#17110b;border:1px solid #5d4528;color:#b9a27b;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto;display:none}
   #trainModal{position:fixed;inset:0;z-index:99999;background:#05040399;display:flex;align-items:center;justify-content:center;pointer-events:auto}
   #trainModal.hidden{display:none}
-  #trainModal .box{width:340px;max-width:90vw;max-height:78vh;overflow:auto;background:linear-gradient(180deg,#1d150d,#0c0805);border:1px solid #8b6a35;border-radius:10px;padding:16px 18px;box-shadow:0 18px 60px #000c;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif}
+  #trainModal .box{width:360px;max-width:92vw;max-height:80vh;overflow:auto;background:linear-gradient(180deg,#1d150d,#0c0805);border:1px solid #8b6a35;border-radius:10px;padding:16px 18px;box-shadow:0 18px 60px #000c;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif}
   #trainModal h2{margin:0 0 4px;color:#ffd77a;font-size:18px;letter-spacing:2px}
-  #trainModal .msub{color:#a9977c;font-size:10px;margin-bottom:12px}
+  #trainModal .msub{color:#a9977c;font-size:10px;margin-bottom:10px}
   #trainModal .close{float:right;background:none;border:0;color:#b9a27b;font-size:20px;cursor:pointer;line-height:1}
-  #trainModal .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #2f2315}
+  #trainModal .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #2f2315}
   #trainModal .row .rt{font-size:12px;color:#e4c074}
   #trainModal .row .rs{font-size:10px;color:#a9977c;margin-top:2px}
   #trainModal .row button{padding:5px 9px;background:#2a1b0e;border:1px solid #7b5b2c;color:#ffd77a;border-radius:4px;font-size:10px;cursor:pointer;white-space:nowrap}
   #trainModal .row button:disabled{opacity:.4;cursor:default}
-  #trainModal .bigbtn{width:100%;margin-top:12px;padding:9px;background:#5b1a12;border:1px solid #a8482f;color:#ffd9ad;border-radius:5px;font-size:12px;cursor:pointer}
-  #trainModal .mmsg{margin-top:10px;color:#ffd77a;font-size:11px;min-height:14px}
-  #trainModal .rewards{font-size:11px;color:#c8b38d;line-height:1.8;margin:6px 0}
+  #trainModal .bigbtn{width:100%;margin-top:8px;padding:8px;background:#5b1a12;border:1px solid #a8482f;color:#ffd9ad;border-radius:5px;font-size:11px;cursor:pointer}
+  #trainModal .bigbtn.alt{background:#211609;border-color:#7b5b2c;color:#d8c39a}
+  #trainModal .tabs{display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap}
+  #trainModal .tabs button{padding:4px 7px;background:#1b130b;border:1px solid #5d4528;color:#b9a27b;font-size:10px;border-radius:4px;cursor:pointer}
+  #trainModal .tabs button.on{background:#6d4b16;border-color:#d0a24a;color:#fff0bd}
+  #trainModal .tabs button:disabled{opacity:.35;cursor:default}
+  #trainModal .mmsg{margin-top:9px;color:#ffd77a;font-size:11px;min-height:14px}
+  #trainModal .note{font-size:12px;color:#ffd77a;margin:6px 0 10px;line-height:1.7}
   `;
   document.head.appendChild(style);
 
@@ -61,6 +81,7 @@ export function setupTrainingExam(app, game) {
       <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
       <div class="rank"><span>官职</span><b id="trainRank">新兵</b></div>
       <div class="rank"><span>金币</span><b id="trainGold">0</b></div>
+      <div class="rank"><span>杀敌</span><b id="trainKills">0</b></div>
       <div class="bonus"><span>攻击加成 <b id="trainAtkBonus">+0</b></span><span>经济加成 <b id="trainGoldBonus">+0%</b></span></div>
       <div class="bossbar" id="trainBossBar">
         <div class="n"><span id="trainBossName">百户考官</span><span id="trainBossHp">2200 / 2200</span></div>
@@ -89,71 +110,151 @@ export function setupTrainingExam(app, game) {
   const mMsg = modal.querySelector('#mMsg');
 
   window.__trainingGold = Number(window.__trainingGold) || 0;
-  window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
+  window.__trainingKills = Number(window.__trainingKills) || 0;
   window.__trainingGoldBonus = Number(window.__trainingGoldBonus) || 0;
+  window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
+  window.__trainingSpeedBonus = Number(window.__trainingSpeedBonus) || 0;
 
   function setGold(v) {
     window.__trainingGold = Math.max(0, Math.round(v));
     ui.querySelector('#trainGold').textContent = window.__trainingGold.toLocaleString();
   }
-  function refreshSide() {
+  function bookStats() {
+    let attack = 0, speed = 0;
+    for (const p of BOOK_PAGES) for (const b of p.books) if (learned.has(b.key)) {
+      if (b.stat === 'attack') attack += b.value; else speed += b.value;
+    }
+    return { attack, speed };
+  }
+  function syncStats() {
+    const bs = bookStats();
+    window.__trainingAttackBonus = bs.attack + killState.extras.attack;
+    window.__trainingSpeedBonus = bs.speed + killState.extras.speed;
+    window.__trainingGoldBonus = killState.bonuses.gold;
     ui.querySelector('#trainAtkBonus').textContent = `+${window.__trainingAttackBonus}`;
     ui.querySelector('#trainGoldBonus').textContent = `+${Math.round(window.__trainingGoldBonus * 100)}%`;
     ui.querySelector('#trainRank').textContent = rank.name;
+    ui.querySelector('#trainKills').textContent = window.__trainingKills;
   }
   function openModal(title, sub) {
-    mTitle.textContent = title;
-    mSub.textContent = sub || '';
-    mMsg.textContent = '';
+    mTitle.textContent = title; mSub.textContent = sub || ''; mMsg.textContent = '';
     modal.classList.remove('hidden');
   }
-  function closeModal() { modal.classList.add('hidden'); }
+  function closeModal() { modal.classList.add('hidden'); currentPanel = null; }
   modal.querySelector('.close').onclick = closeModal;
 
-  function bookCost() { return 100 * 2 ** bookLevel; }
-  function buyBook() {
-    if (bookLevel >= 5) { mMsg.textContent = '书已读完'; return; }
-    const cost = bookCost();
-    if (window.__trainingGold < cost) { mMsg.textContent = `金币不足，需要 ${cost}`; return; }
-    bookLevel++;
-    window.__trainingAttackBonus += 5;
-    setGold(window.__trainingGold - cost);
-    refreshSide();
-    mMsg.textContent = `读书 Lv.${bookLevel}：攻击 +5`;
-    openBook();
-  }
-  function openBook() {
-    openModal('书童', '读书 · 学习');
-    let html = '<div class="rewards">每级攻击 +5，金币越高读得越深。</div>';
-    for (let i = 0; i < 5; i++) {
-      const cost = 100 * 2 ** i;
-      const read = i < bookLevel;
-      html += `<div class="row"><div><div class="rt">读书 Lv.${i + 1}</div><div class="rs">${read ? '已读' : `消耗 ${cost} 金`}</div></div><button data-book="${i}" ${read || i !== bookLevel ? 'disabled' : ''}>${read ? '已读' : i === bookLevel ? '读书' : '未解锁'}</button></div>`;
+  const pageUnlocked = (n) => n === 1 || BOOK_PAGES[n - 2].books.every((b) => learned.has(b.key));
+  function openBook(page = bookPage) {
+    currentPanel = 'book';
+    bookPage = page;
+    const def = BOOK_PAGES[page - 1];
+    const next = def.books.find((b) => !learned.has(b.key)) || null;
+    openModal('书童', `读书 · 第 ${page} / ${BOOK_PAGES.length} 页`);
+    let tabs = '<div class="tabs">';
+    for (const p of BOOK_PAGES) tabs += `<button data-page="${p.page}" class="${p.page === page ? 'on' : ''}" ${pageUnlocked(p.page) ? '' : 'disabled'}>${p.page}</button>`;
+    tabs += '</div>';
+    let html = tabs + `<div class="note">${def.name}<br><span style="color:#a9977c;font-size:10px">${def.note || ''}</span></div>`;
+    for (const b of def.books) {
+      const got = learned.has(b.key);
+      const isNext = next && b.key === next.key;
+      const stat = b.stat === 'attack' ? `攻击 +${b.value}` : `攻速 +${b.value.toFixed(2)}`;
+      html += `<div class="row"><div><div class="rt">${b.name}</div><div class="rs">${stat} · ${got ? '已读' : `${b.cost} 金`}</div></div><button data-book="${b.key}" ${got || !isNext ? 'disabled' : ''}>${got ? '已读' : isNext ? '读书' : '未解锁'}</button></div>`;
     }
-    html += `<div class="mmsg">当前攻击加成 +${window.__trainingAttackBonus}</div>`;
+    const bs = bookStats();
+    html += `<div class="mmsg">攻击加成 +${bs.attack} · 攻速 +${bs.speed.toFixed(2)} · 已读 ${learned.size} / 48</div>`;
     mBody.innerHTML = html;
-    mBody.querySelectorAll('[data-book]').forEach((b) => b.onclick = () => buyBook());
+    mBody.querySelectorAll('[data-page]').forEach((b) => b.onclick = () => openBook(Number(b.dataset.page)));
+    mBody.querySelectorAll('[data-book]').forEach((b) => b.onclick = () => buyBook(b.dataset.book, page));
+  }
+  function buyBook(key, page) {
+    const def = BOOK_PAGES[page - 1];
+    const next = def.books.find((b) => !learned.has(b.key));
+    if (!next || next.key !== key) return;
+    if (window.__trainingGold < next.cost) { mMsg.textContent = `金币不足，需要 ${next.cost}`; return; }
+    setGold(window.__trainingGold - next.cost);
+    learned.add(key);
+    syncStats();
+    uiMsg.textContent = `读书：${next.name}`;
+    openBook(page);
+    mMsg.textContent = '读书完成';
   }
 
-  function gamble() {
-    const cost = 50;
-    if (window.__trainingGold < cost) { mMsg.textContent = '金币不足，需要 50'; return; }
-    setGold(window.__trainingGold - cost);
-    const r = Math.random();
-    if (r < 0.42) { setGold(window.__trainingGold + 80); mMsg.textContent = '赌狗赚了：+80 金币'; }
-    else if (r < 0.67) { window.__trainingGoldBonus += 0.15; refreshSide(); mMsg.textContent = '押中：经济加成 +15%'; }
-    else if (r < 0.87) { window.__trainingAttackBonus += 5; refreshSide(); mMsg.textContent = '押中：攻击 +5'; }
-    else { setGold(window.__trainingGold + 200); mMsg.textContent = '大奖：+200 金币'; }
+  function applyKillEffect(effect) {
+    if (effect.gold) killState.bonuses.gold = Math.min(KS.CAPS.gold, Math.round((killState.bonuses.gold + effect.gold) * 100) / 100);
+    if (effect.kill) killState.bonuses.kill = Math.min(KS.CAPS.kill, Math.round((killState.bonuses.kill + effect.kill) * 100) / 100);
+    if (effect.crit) killState.bonuses.crit = Math.min(KS.CAPS.crit, Math.round((killState.bonuses.crit + effect.crit) * 100) / 100);
+    if (effect.attack) killState.extras.attack += effect.attack;
+    if (effect.speed) killState.extras.speed = Math.round((killState.extras.speed + effect.speed) * 100) / 100;
+    syncStats();
   }
-  function openGamble() {
-    openModal('赌狗', '抽奖 · 第一页');
-    mBody.innerHTML = `
-      <div class="rewards">50 金一次<br>+80 金币 · 经济加成 +15%<br>攻击 +5 · 大奖 +200 金币</div>
-      <button class="bigbtn" id="gambleRoll">抽一次 · 50 金</button>`;
-    mBody.querySelector('#gambleRoll').onclick = () => gamble();
+  function openGamble(page = gamblePage) {
+    currentPanel = 'gamble';
+    gamblePage = page;
+    const page2 = killState.collected.every(Boolean);
+    openModal('赌狗', page === 1 ? '杀敌抽奖 · 第一页' : '杀敌抽奖 · 第二页');
+    let tabs = `<div class="tabs"><button data-gp="1" class="${page === 1 ? 'on' : ''}">第一页</button><button data-gp="2" class="${page === 2 ? 'on' : ''}" ${page2 ? '' : 'disabled'}>第二页${page2 ? '' : '（集齐解锁）'}</button></div>`;
+    let html = tabs + `<div class="note">杀敌 ${window.__trainingKills} · 第一页 20 杀敌/次 · 第二页 60 杀敌/次</div>`;
+    if (page === 1) {
+      html += '<div class="note" style="font-size:10px;color:#a9977c">第一页共 8 条，抽满 8 条解锁第二页</div>';
+      KS.PAGE1.forEach((e, i) => {
+        const got = killState.collected[i];
+        html += `<div class="row"><div><div class="rt">${e.name}</div><div class="rs">${e.desc}</div></div><button disabled>${got ? '已收集' : '未收集'}</button></div>`;
+      });
+      html += '<button class="bigbtn" id="rollBtn">抽一次 · 20 杀敌</button>';
+      html += `<button class="bigbtn alt" id="luckyBtn" ${killState.luckyUsed ? 'disabled' : ''}>一发入魂 · 免费 1 次${killState.luckyUsed ? '（已用）' : ''}</button>`;
+    } else if (page2) {
+      html += '<div class="note" style="font-size:10px;color:#a9977c">第二页：均衡池 + 小概率大奖</div>';
+      KS.PAGE2.forEach((e) => {
+        html += `<div class="row"><div><div class="rt">${e.name}</div><div class="rs">${e.desc}</div></div><button disabled>${e.jackpot ? '大奖' : '可抽'}</button></div>`;
+      });
+      html += '<button class="bigbtn" id="highBtn">抽一次 · 60 杀敌</button>';
+    }
+    mBody.innerHTML = html;
+    mBody.querySelectorAll('[data-gp]').forEach((b) => b.onclick = () => openGamble(Number(b.dataset.gp)));
+    const rollBtn = mBody.querySelector('#rollBtn');
+    if (rollBtn) rollBtn.onclick = rollPage1;
+    const luckyBtn = mBody.querySelector('#luckyBtn');
+    if (luckyBtn) luckyBtn.onclick = luckyRoll;
+    const highBtn = mBody.querySelector('#highBtn');
+    if (highBtn) highBtn.onclick = rollHigh;
+  }
+  function weighted(items) {
+    const total = items.reduce((s, x) => s + x.weight, 0);
+    let r = Math.random() * total;
+    for (const it of items) { r -= it.weight; if (r < 0) return it; }
+    return items[items.length - 1];
+  }
+  function rollPage1() {
+    if (window.__trainingKills < KS.ROLL_COST) { mMsg.textContent = '杀敌不足，需要 20'; return; }
+    window.__trainingKills -= KS.ROLL_COST;
+    const missing = KS.PAGE1.map((e, i) => ({ e, i })).filter(({ i }) => !killState.collected[i]);
+    const pick = weighted((missing.length ? missing : KS.PAGE1.map((e, i) => ({ e, i }))).map(({ e, i }) => ({ ...e, i })));
+    killState.collected[pick.i] = true;
+    applyKillEffect(pick.effect);
+    openGamble(1);
+    mMsg.textContent = `${pick.name}：${pick.desc}`;
+  }
+  function luckyRoll() {
+    if (killState.luckyUsed) { mMsg.textContent = '一发入魂已经用过了'; return; }
+    killState.luckyUsed = true;
+    if (Math.random() > KS.LUCKY_CHANCE) { openGamble(1); mMsg.textContent = '一发入魂未触发'; return; }
+    const pick = weighted(KS.PAGE1.map((e, i) => ({ ...e, i })));
+    applyKillEffect(pick.effect);
+    openGamble(1);
+    mMsg.textContent = `一发入魂：${pick.name} · ${pick.desc}`;
+  }
+  function rollHigh() {
+    if (!killState.collected.every(Boolean)) { mMsg.textContent = '第一页未集齐'; return; }
+    if (window.__trainingKills < KS.HIGH_COST) { mMsg.textContent = '杀敌不足，需要 60'; return; }
+    window.__trainingKills -= KS.HIGH_COST;
+    const pick = weighted(KS.PAGE2);
+    applyKillEffect(pick.effect);
+    openGamble(2);
+    mMsg.textContent = `${pick.jackpot ? '大奖！' : ''}${pick.name}：${pick.desc}`;
   }
 
   function openSilver() {
+    currentPanel = 'silver';
     openModal('饷银', '选择饷银等级');
     let html = '';
     for (let n = 1; n <= 3; n++) {
@@ -169,16 +270,14 @@ export function setupTrainingExam(app, game) {
   }
 
   function openExam() {
+    currentPanel = 'exam';
     openModal('考官', '选择官职考核');
     let html = '';
     RANKS.forEach((r, i) => {
       html += `<div class="row"><div><div class="rt">${r.exam}</div><div class="rs">Lv.${r.cap} · HP ${r.hp.toLocaleString()} · ${r.reward}</div></div><button data-exam="${i}" ${exam?.active ? 'disabled' : ''}>挑战</button></div>`;
     });
     mBody.innerHTML = html;
-    mBody.querySelectorAll('[data-exam]').forEach((b) => b.onclick = () => {
-      startExam(Number(b.dataset.exam));
-      closeModal();
-    });
+    mBody.querySelectorAll('[data-exam]').forEach((b) => b.onclick = () => { startExam(Number(b.dataset.exam)); closeModal(); });
   }
 
   const panels = { book: openBook, gamble: openGamble, silver: openSilver, exam: openExam };
@@ -198,7 +297,6 @@ export function setupTrainingExam(app, game) {
       o.material = Array.isArray(o.material) ? next : next[0];
     });
   }
-
   function startExam(index = selectedRank) {
     if (exam?.active) return;
     selectedRank = Math.max(0, Math.min(RANKS.length - 1, index));
@@ -216,29 +314,24 @@ export function setupTrainingExam(app, game) {
     uiMsg.textContent = `击败【${rank.exam}】晋升`;
     app.__exam = exam;
   }
-
   function endExam(success) {
     if (!exam?.active) return;
     if (success) {
       rank = RANKS[Math.min(RANKS.length - 1, selectedRank + 1)];
       selectedRank = Math.min(selectedRank + 1, RANKS.length - 1);
       uiMsg.textContent = `晋升【${rank.name}】 · 解锁 ${rank.cap} 级上限`;
-      refreshSide();
-    } else {
-      uiMsg.textContent = '已放弃，考官离场';
-    }
+    } else uiMsg.textContent = '已放弃，考官离场';
     try { exam.boss?.despawn(); } catch { /* ignore */ }
     exam.active = false;
     game.player.invulnerable = false;
     bossBar.style.display = 'none';
     giveup.style.display = 'none';
     app.__exam = null;
+    syncStats();
   }
 
   giveup.onclick = () => endExam(false);
-  addEventListener('keydown', (e) => {
-    if (e.code === 'KeyL' && exam?.active) endExam(false);
-  });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyL' && exam?.active) endExam(false); });
   addEventListener('pointerup', (e) => {
     const c = document.getElementById('c');
     try { if (c?.hasPointerCapture?.(e.pointerId)) c.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -261,8 +354,13 @@ export function setupTrainingExam(app, game) {
     setGold(ev.detail?.total || 0);
     uiMsg.textContent = `获得 ${ev.detail?.amount || 0} 金币`;
   });
+  addEventListener('training:kill', (ev) => {
+    window.__trainingKills = ev.detail?.kills || window.__trainingKills;
+    syncStats();
+    if (currentPanel === 'gamble') openGamble(gamblePage);
+  });
 
   setGold(window.__trainingGold);
-  refreshSide();
+  syncStats();
   uiMsg.textContent = '书童、赌狗、考官、饷银在墙边';
 }
