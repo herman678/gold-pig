@@ -269,7 +269,8 @@ export function setupTrainingExam(app, game) {
     let html = `<div class="note" style="text-align:center">杀敌 ${window.__trainingKills} · 每次 ${cost} 杀敌</div><div class="bookgrid">`;
     if (page === 1) {
       gambleButtons.forEach((b, i) => {
-        html += `<button class="bookcard ${b.completed ? 'done' : ''}" data-btn="${i}" ${b.completed ? 'disabled' : ''}><span class="bn">${b.name}</span><span class="bs">${b.grandPrize.desc}<br>${b.completed ? 'COMPLETED' : `已抽 ${b.attemptCount} 次 · 14%`}</span></button>`;
+        if (b.completed) return;
+        html += `<button class="bookcard" data-btn="${i}"><span class="bn">${b.name}</span><span class="bs">${b.grandPrize.desc}<br>已抽 ${b.attemptCount} 次 · 14%</span></button>`;
       });
       const done = gambleButtons.filter((b) => b.completed).length;
       html += `<div class="bookcard study"><span class="bn">已收集</span><span class="bs">${done} / 8${done === 8 ? ' · 已解锁第二页' : ''}</span></div>`;
@@ -496,7 +497,11 @@ export function setupTrainingExam(app, game) {
   addEventListener('training:kill', (ev) => {
     window.__trainingKills = ev.detail?.kills || window.__trainingKills;
     syncStats();
-    if (currentPanel === 'gamble') openGamble(gamblePage);
+    if (currentPanel === 'gamble') {
+      const note = mBody.querySelector('.note');
+      const cost = gamblePage === 1 ? GAMBLE_PAGE1.costKills : KS.HIGH_COST;
+      if (note) note.textContent = `杀敌 ${window.__trainingKills} · 每次 ${cost} 杀敌`;
+    }
   });
 
   setGold(window.__trainingGold);
