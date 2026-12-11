@@ -31,6 +31,12 @@ export function setupTrainingExam(app, game) {
   #trainui .bossbar .b{height:8px;background:#1b0705;border:1px solid #6e2a1c;border-radius:4px;overflow:hidden}
   #trainui .bossbar .b i{display:block;height:100%;background:#c74b2f;width:100%}
   #trainui .msg{font-size:10px;color:#ffd77a;margin-top:6px;min-height:12px}
+  #trainui .econ{display:flex;gap:5px;margin-top:7px}
+  #trainui .econ button{flex:1;padding:6px 4px;background:#22160a;border:1px solid #7b5b2c;color:#e4c074;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto}
+  #trainui .econ button em{font-style:normal;color:#a9977c;font-size:9px;display:block}
+  #trainui .econ button:disabled{opacity:.45;cursor:default}
+  #trainui .bonus{display:flex;justify-content:space-between;font-size:10px;color:#a9977c;margin-top:5px}
+  #trainui .bonus b{color:#ffd77a}
   `;
   document.head.appendChild(style);
 
@@ -43,6 +49,11 @@ export function setupTrainingExam(app, game) {
       <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
       <div class="rank"><span>官职</span><b>新兵</b></div>
       <div class="rank"><span>金币</span><b id="trainGold">0</b></div>
+      <div class="bonus"><span>攻击加成 <b id="trainAtkBonus">+0</b></span><span>经济加成 <b id="trainGoldBonus">+0%</b></span></div>
+      <div class="econ">
+        <button id="trainBookBtn">读书 <em>100 金 · 攻击 +5</em></button>
+        <button id="trainGambleBtn">赌狗 <em>50 金 · 随机</em></button>
+      </div>
       <div class="tiers">
         <button data-tier="1" class="on">1级饷银</button>
         <button data-tier="2">2级饷银</button>
@@ -82,6 +93,62 @@ export function setupTrainingExam(app, game) {
   const nameEl = ui.querySelector('#trainBossName');
   const msg = ui.querySelector('#trainMsg');
   const rank = RANKS[0];
+  let bookLevel = 0;
+  window.__trainingAttackBonus = Number(window.__trainingAttackBonus) || 0;
+  window.__trainingGoldBonus = Number(window.__trainingGoldBonus) || 0;
+
+  function setGold(v) {
+    window.__trainingGold = Math.max(0, Math.round(v));
+    ui.querySelector('#trainGold').textContent = window.__trainingGold.toLocaleString();
+  }
+  function refreshBonus() {
+    ui.querySelector('#trainAtkBonus').textContent = `+${window.__trainingAttackBonus}`;
+    ui.querySelector('#trainGoldBonus').textContent = `+${Math.round(window.__trainingGoldBonus * 100)}%`;
+  }
+  function bookCost() { return 100 * 2 ** bookLevel; }
+  function refreshBook() {
+    const book = ui.querySelector('#trainBookBtn');
+    if (bookLevel >= 5) {
+      book.disabled = true;
+      book.innerHTML = '读书 <em>已满</em>';
+    } else {
+      book.disabled = false;
+      book.innerHTML = `读书 <em>${bookCost()} 金 · 攻击 +5</em>`;
+    }
+  }
+  refreshBonus(); refreshBook();
+
+  ui.querySelector('#trainBookBtn').onclick = () => {
+    if (bookLevel >= 5) return;
+    const cost = bookCost();
+    if (window.__trainingGold < cost) { msg.textContent = `金币不足，需要 ${cost}`; return; }
+    bookLevel++;
+    window.__trainingAttackBonus += 5;
+    setGold(window.__trainingGold - cost);
+    refreshBonus(); refreshBook();
+    msg.textContent = `读书 Lv.${bookLevel}：攻击 +5`;
+  };
+  ui.querySelector('#trainGambleBtn').onclick = () => {
+    const cost = 50;
+    if (window.__trainingGold < cost) { msg.textContent = '金币不足，需要 50'; return; }
+    setGold(window.__trainingGold - cost);
+    const r = Math.random();
+    if (r < 0.42) {
+      setGold(window.__trainingGold + 80);
+      msg.textContent = '赌狗赚了：+80 金币';
+    } else if (r < 0.67) {
+      window.__trainingGoldBonus += 0.15;
+      refreshBonus();
+      msg.textContent = '押中：经济加成 +15%';
+    } else if (r < 0.87) {
+      window.__trainingAttackBonus += 5;
+      refreshBonus();
+      msg.textContent = '押中：攻击 +5';
+    } else {
+      setGold(window.__trainingGold + 200);
+      msg.textContent = '大奖：+200 金币';
+    }
+  };
 
   function tintBoss(e) {
     e.group.scale.setScalar(1.22);

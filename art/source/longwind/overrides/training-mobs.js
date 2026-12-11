@@ -157,7 +157,8 @@ export async function spawnTrainingMobs(game) {
       if (!e.active || !e.alive) continue;
       e.chest(hitP);
       game.combat.playerHits(P, e, hitP, 'torso', {
-        damage: 20, posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false, economy: true
+        damage: 20 + (Number(window.__trainingAttackBonus) || 0),
+        posture: 0, kind: 'light', reach: 99, arc: 9, riposte: false, economy: true
       });
     }
   }
