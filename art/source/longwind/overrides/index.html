@@ -62,7 +62,7 @@
 <body>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud"></div>
-<div id="rotateGate"><div class="rg"><b>请横屏游玩</b><span id="rotateStatus">旋转手机后自动进入</span><button id="rotateGo">横屏进入</button></div></div>
+<div id="rotateGate"><div class="rg"><b>请横屏游玩</b><span>把手机横过来即可自动进入</span><span style="font-size:11px;color:#6f6252">若没有反应，请关闭手机竖屏锁定</span></div></div>
 <div id="load" aria-hidden="true"><div class="wrap">
   <div class="title">李旺</div>
   <div class="sub">赌狗赌狗 越赌越有</div>
@@ -81,39 +81,7 @@
     if (label !== undefined) { var l = document.getElementById('loadLabel'); if (l) l.textContent = label; }
   };
 </script>
-<script>
-  (function () {
-    var go = document.getElementById('rotateGo');
-    var status = document.getElementById('rotateStatus');
-    if (!go) return;
-    function inPortrait() { return matchMedia('(orientation: portrait)').matches; }
-    go.addEventListener('click', async function () {
-      go.disabled = true;
-      status.textContent = '正在尝试全屏横屏…';
-      setTimeout(function () {
-        if (inPortrait()) {
-          status.textContent = '浏览器不支持自动锁定，请手动把手机旋转到横屏。';
-          go.textContent = '再试一次';
-          go.disabled = false;
-        }
-      }, 900);
-      try {
-        var el = document.documentElement;
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          el.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
-        }
-      } catch (e) { /* iOS / embedded browser */ }
-      try {
-        if (screen.orientation && screen.orientation.lock) {
-          screen.orientation.lock('landscape').catch(function () {});
-        }
-      } catch (e) { /* lock unsupported */ }
-    });
-    window.addEventListener('orientationchange', function () {
-      if (!inPortrait()) status.textContent = '';
-    });
-  })();
-</script>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>
