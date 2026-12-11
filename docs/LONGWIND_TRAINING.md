@@ -14,11 +14,12 @@
 - `src/game/camera.js`：新增 `?fixed=1` 固定镜头
 - `src/world/training-props.js`：兵器架、木人桩、5 个饷银堆、香炉、沙袋、镇武馆牌匾
 - `src/game/training-mobs.js`：5 只金色饷银怪
+- `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、放弃
 - `src/game/game.js`：**关闭单位间碰撞，保留边界/静态碰撞**
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v3.patch`
-- 截图：`docs/screenshots/longwind-training-v3.png`
+- Patch：`art/source/longwind/training-room-v4.patch`
+- 截图：`docs/screenshots/longwind-training-v4.png`
 
 ## 启动
 
@@ -45,10 +46,13 @@ http://127.0.0.1:4173/?level=training&state=explore&fixed=1&fy=8&fz=12&tz=-3&fov
 - 兵器架 ×2、木人桩 ×3、饷银堆 ×5、香炉、沙袋架
 - 5 只金色饷银怪会主动攻击
 - **单位之间可互相穿过；边界和静态碰撞仍然生效**
+- 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
+- 百户考官已能刷新、被击败后提示晋升
 - 已关闭穿过镜头的中央灯笼串
 
 ## 下一步
 
-1. 官职考官与血条
-2. 训练场 UI：1/2/3 级档位、挑战考官
-3. 接回主服务端等级/官职/广播
+1. 接回主服务端的等级/经验/官职数据
+2. 考官数值改由服务端下发
+3. 晋升后真正解锁 30 级上限
+4. 全服播报

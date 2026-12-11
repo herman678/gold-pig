@@ -1,0 +1,144 @@
+// 练功房考官 UI + 百户考官试做。纯前端演示；后续由服务端权威接管。
+const RANKS = [
+  { name: '新兵', cap: 15, exam: '百户考官', hp: 2200, reward: '攻击 +25 / 生命 +200' },
+  { name: '百户', cap: 30, exam: '千总考官', hp: 9500, reward: '攻击 +65 / 生命 +550' },
+  { name: '千总', cap: 45, exam: '游击将军考官', hp: 36000, reward: '攻击 +150 / 生命 +1300' }
+];
+
+export function setupTrainingExam(app, game) {
+  if (!game || document.getElementById('trainui')) return;
+  let tier = 1;
+  let exam = null;
+
+  const style = document.createElement('style');
+  style.textContent = `
+  #trainui{position:fixed;left:18px;top:84px;z-index:9999;width:250px;color:#e8dfc9;font-family:system-ui,"Noto Serif SC",serif;pointer-events:none}
+  #trainui .card{background:linear-gradient(180deg,#19120bf2,#0c0905f2);border:1px solid #7b5b2c;border-radius:8px;padding:10px 12px;margin-bottom:7px;box-shadow:0 8px 24px #0008}
+  #trainui h3{margin:0 0 4px;font-size:15px;color:#e4c074;letter-spacing:2px}
+  #trainui .sub{font-size:10px;color:#a9977c;margin-bottom:8px}
+  #trainui .rank{display:flex;justify-content:space-between;font-size:11px;color:#d8c9a9;margin-bottom:6px}
+  #trainui .rank b{color:#ffd77a}
+  #trainui .tiers{display:flex;gap:5px;margin-bottom:7px}
+  #trainui .tiers button{flex:1;padding:5px 4px;font-size:10px;background:#1b130b;border:1px solid #5d4528;color:#c8b38d;border-radius:4px;cursor:pointer;pointer-events:auto;position:relative;z-index:10000}
+  #trainui .tiers button.on{background:#6d4b16;border-color:#d0a24a;color:#fff0bd}
+  #trainui .examBtn{width:100%;padding:7px;background:#5b1a12;border:1px solid #a8482f;color:#ffd9ad;font-size:11px;border-radius:5px;cursor:pointer;pointer-events:auto}
+  #trainui .examBtn:disabled{opacity:.45;cursor:default}
+  #trainui .giveup{width:100%;margin-top:5px;padding:5px;background:#17110b;border:1px solid #5d4528;color:#b9a27b;font-size:10px;border-radius:4px;cursor:pointer;pointer-events:auto;display:none}
+  #trainui .bossbar{display:none;margin-top:7px}
+  #trainui .bossbar .n{font-size:10px;color:#ffb37a;display:flex;justify-content:space-between;margin-bottom:3px}
+  #trainui .bossbar .b{height:8px;background:#1b0705;border:1px solid #6e2a1c;border-radius:4px;overflow:hidden}
+  #trainui .bossbar .b i{display:block;height:100%;background:#c74b2f;width:100%}
+  #trainui .msg{font-size:10px;color:#ffd77a;margin-top:6px;min-height:12px}
+  `;
+  document.head.appendChild(style);
+
+  const ui = document.createElement('div');
+  ui.id = 'trainui';
+  ui.innerHTML = `
+    <div class="card">
+      <h3>练功房</h3>
+      <div class="sub">校内演武 · 独立实例</div>
+      <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
+      <div class="rank"><span>官职</span><b>新兵</b></div>
+      <div class="tiers">
+        <button data-tier="1" class="on">1级饷银</button>
+        <button data-tier="2">2级饷银</button>
+        <button data-tier="3">3级饷银</button>
+      </div>
+      <button class="examBtn" id="trainExamBtn">挑战百户考官</button>
+      <button class="giveup" id="trainGiveupBtn">放弃挑战</button>
+      <div class="bossbar" id="trainBossBar">
+        <div class="n"><span id="trainBossName">百户考官</span><span id="trainBossHp">2200 / 2200</span></div>
+        <div class="b"><i id="trainBossFill"></i></div>
+      </div>
+      <div class="msg" id="trainMsg"></div>
+    </div>`;
+  document.body.appendChild(ui);
+
+  const tiers = [...ui.querySelectorAll('.tiers button')];
+  tiers.forEach((b) => b.onclick = () => {
+    if (exam?.active) return;
+    tier = Number(b.dataset.tier);
+    tiers.forEach((x) => x.classList.toggle('on', x === b));
+    ui.querySelector('.msg').textContent = `${tier} 级饷银怪：每只 ${[10, 22, 45][tier - 1]} 经验`;
+  });
+
+  const btn = ui.querySelector('#trainExamBtn');
+  const giveup = ui.querySelector('#trainGiveupBtn');
+  const bar = ui.querySelector('#trainBossBar');
+  const fill = ui.querySelector('#trainBossFill');
+  const hpText = ui.querySelector('#trainBossHp');
+  const nameEl = ui.querySelector('#trainBossName');
+  const msg = ui.querySelector('#trainMsg');
+  const rank = RANKS[0];
+
+  function tintBoss(e) {
+    e.group.scale.setScalar(1.22);
+    e.group.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const next = mats.map((m) => {
+        const c = m.clone();
+        if (c.color) c.color.setHex(0x8b2f22);
+        if ('emissive' in c) { c.emissive.setHex(0x250503); c.emissiveIntensity = 0.35; }
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? next : next[0];
+    });
+  }
+
+  function startExam() {
+    if (exam?.active) return;
+    for (const e of game.enemies) if (e.active && e.kind === 'bandit') e.despawn();
+    const boss = game.spawnEnemy('swordmaster', 0, -4.5, Math.PI, { name: rank.exam, sub: 'Lv.15 突破' });
+    if (!boss) { msg.textContent = '考官刷新失败'; return; }
+    boss.maxHp = boss.hp = rank.hp;
+    boss.__exam = true;
+    tintBoss(boss);
+    game.player.invulnerable = true;
+    exam = { active: true, boss };
+    bar.style.display = 'block';
+    giveup.style.display = 'block';
+    btn.disabled = true;
+    btn.textContent = '考官已入场';
+    msg.textContent = '击败考官晋升【百户】';
+    app.__exam = exam;
+  }
+
+  function endExam(success) {
+    if (!exam?.active) return;
+    if (success) {
+      msg.textContent = '晋升【百户】 · 解锁 30 级上限';
+      btn.textContent = '已晋升百户';
+      ui.querySelector('.rank b').textContent = '百户';
+    } else {
+      msg.textContent = '已放弃，考官离场';
+      btn.disabled = false;
+      btn.textContent = '重新挑战百户考官';
+    }
+    try { exam.boss?.despawn(); } catch { /* ignore */ }
+    exam.active = false;
+    game.player.invulnerable = false;
+    bar.style.display = 'none';
+    giveup.style.display = 'none';
+    app.__exam = null;
+  }
+
+  btn.onclick = startExam;
+  giveup.onclick = () => endExam(false);
+
+  app.add({
+    update() {
+      if (!exam?.active) return;
+      const b = exam.boss;
+      const alive = b && b.alive && b.active;
+      const pct = alive ? Math.max(0, b.hp) / b.maxHp : 0;
+      fill.style.width = `${(pct * 100).toFixed(1)}%`;
+      hpText.textContent = `${Math.max(0, Math.ceil(alive ? b.hp : 0))} / ${b.maxHp}`;
+      nameEl.textContent = rank.exam;
+      if (!alive) endExam(true);
+    }
+  });
+
+  msg.textContent = '5 只饷银怪已刷新';
+}
