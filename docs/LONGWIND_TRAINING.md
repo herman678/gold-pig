@@ -20,8 +20,8 @@
 - `src/game/game.js`：单位碰撞恢复（单位之间会互相挤开），边界/静态碰撞正常
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v17.patch`
-- 截图：`docs/screenshots/longwind-training-v17.png`
+- Patch：`art/source/longwind/training-room-v18.patch`
+- 截图：`docs/screenshots/longwind-training-v18.png`
 
 ## 启动
 
@@ -70,12 +70,13 @@ http://127.0.0.1:4173/?level=training&fixed=1
 - 训练房自动跳过标题/开场镜头
 - 已关闭穿过镜头的中央灯笼串
 
-## 经济闭环\n\n- 读书：100/200/400/800/1600 金，每级攻击 +5，最高 5 级\n- 赌狗：50 金一次，随机 +80 金 / 经济加成 +15% / 攻击 +5 / +200 金\n- 攻击加成作用于金币怪 AOE 伤害；经济加成作用于金币飘字和入账\n\n## 下一步
+## 经济闭环（NPC）\n\n- 书童站在左侧书案，点头顶「书童 / 读书」按钮\n- 赌狗站在右侧赌桌，点头顶「赌狗 / 押注」按钮\n- 原面板按钮已隐藏，操作全部由场景 NPC 承担\n\n- 读书：100/200/400/800/1600 金，每级攻击 +5，最高 5 级\n- 赌狗：50 金一次，随机 +80 金 / 经济加成 +15% / 攻击 +5 / +200 金\n- 攻击加成作用于金币怪 AOE 伤害；经济加成作用于金币飘字和入账\n\n## 下一步
 
 1. 接回主服务端的等级/经验/官职数据
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 
 
 

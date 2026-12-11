@@ -91,6 +91,25 @@ export async function createTrainingProps(app) {
     add(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), mLeather, sx + dx, sy + 2.05, sz, root);
     add(new THREE.CylinderGeometry(0.16, 0.2, 0.65, 10), mLinen, sx + dx, sy + 1.4, sz, root);
   }
+  // ---------------- 书案 / 赌桌（NPC 交互点）
+  function desk(x, z, kind) {
+    const y = y0(x, z);
+    add(new THREE.BoxGeometry(1.7, 0.1, 0.75), mWood, x, y + 0.76, z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 6), mWood, x + sx * 0.7, y + 0.38, z + sz * 0.28);
+    }
+    if (kind === 'book') {
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.3, 0.05, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x8b6b3e, roughness: 0.9 }), x - 0.3 + i * 0.18, y + 0.84, z);
+      add(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 8), mGold, x + 0.55, y + 0.88, z);
+    } else {
+      for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.07, 0.07, 0.07), mGold, x - 0.16 + i * 0.08, y + 0.84, z + (i % 2) * 0.1);
+      add(new THREE.CylinderGeometry(0.08, 0.09, 0.13, 10), mLinen, x + 0.45, y + 0.87, z);
+    }
+  }
+  desk(-6.2, 2.2, 'book');
+  desk(6.2, 2.2, 'dice');
+
   app.scene.add(root);
 
   // ---------------- 正堂牌匾：镇武馆

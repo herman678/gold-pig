@@ -25,6 +25,12 @@ function makeFloat() {
         font:800 16px/1 "Noto Serif SC",system-ui,serif;text-shadow:0 2px 4px #000,0 0 12px #d99a32;
         animation:goldFloatUp .95s ease-out forwards;white-space:nowrap}
       .goldfloat b{color:#fff0b8;margin-left:2px}
+      .npctag{position:fixed;left:0;top:0;z-index:9999;transform:translate(-50%,-50%);pointer-events:auto;
+        background:#140e08ee;border:1px solid #8e6a34;border-radius:5px;padding:4px 8px;cursor:pointer;
+        text-align:center;box-shadow:0 4px 12px #0009;white-space:nowrap}
+      .npctag b{display:block;color:#ffd77a;font:700 11px "Noto Serif SC",serif}
+      .npctag span{display:block;color:#c8b38d;font:10px system-ui,serif;margin-top:1px}
+      .npctag:hover{border-color:#ffd77a;background:#24170df2}
     `;
     document.head.appendChild(s);
   }
@@ -71,6 +77,7 @@ export async function spawnTrainingMobs(game) {
   if (!game || game.__trainingMobs) return;
   game.__trainingMobs = true;
   window.__trainingGoldBonus ??= 0;
+  makeFloat(); // 提前注入飘字/NPC标签样式
   const rewards = new Map();
   const list = [];
   const gold = 0xc79a36;
@@ -113,7 +120,42 @@ export async function spawnTrainingMobs(game) {
     await new Promise((r) => setTimeout(r, 80));
   }
 
-  // 死亡结算：直接加金币，并定时原地复活继续刷
+  // 书童 / 赌狗：场景 NPC，点头顶标签打开对应操作
+  const npcDefs = [
+    { x: -6.2, z: 1.2, name: '书童', text: '读书', action: 'trainBookBtn', color: 0x3f5660 },
+    { x: 6.2, z: 1.2, name: '赌狗', text: '押注', action: 'trainGambleBtn', color: 0x5a3d72 }
+  ];
+  const npcTags = [];
+  const npcSpawned = [];
+  for (const d of npcDefs) {
+    const e = game.spawnEnemy('bandit', d.x, d.z, Math.atan2(-d.x, -d.z), { name: d.name });
+    if (e) npcSpawned.push({ e, d });
+  }
+  for (const { e, d } of npcSpawned) {
+    e.holdUntil = 1e9;
+    e.active = false;
+    e.alive = true;
+    e.group.visible = true;
+    try { e.ch.sword.setDrawn(false); } catch { /* ignore */ }
+    try { e.anim.setArmed?.(false); } catch { /* ignore */ }
+    e.group.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const next = mats.map((m) => {
+        const c = m.clone();
+        if (c.color) c.color.setHex(d.color);
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? next : next[0];
+    });
+    const tag = document.createElement('div');
+    tag.className = 'npctag';
+    tag.innerHTML = `<b>${d.name}</b><span>${d.text}</span>`;
+    tag.onclick = () => document.getElementById(d.action)?.click();
+    document.body.appendChild(tag);
+    npcTags.push({ e, tag, x: d.x, z: d.z });
+  }
+
   bus.on('enemy:death', ({ id }) => {
     const e = list.find((x) => x.id === id);
     if (!e || !e.__baseGold) return;
@@ -189,6 +231,13 @@ export async function spawnTrainingMobs(game) {
           bar.style.left = `${(v.x * 0.5 + 0.5) * innerWidth + (e.__barOff?.x || 0)}px`;
           bar.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight + (e.__barOff?.y || 0)}px`;
           e.__barFill.style.width = `${Math.max(0, Math.min(1, e.hp / e.maxHp)) * 100}%`;
+        }
+        for (const { e, tag, x, z } of npcTags) {
+          v.set(x, 2.0, z).project(cam);
+          if (v.z < -1 || v.z > 1) { tag.style.display = 'none'; continue; }
+          tag.style.display = 'block';
+          tag.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+          tag.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
         }
       }
       // 近身自动攻击：不用鼠标点，靠近就自动出刀
