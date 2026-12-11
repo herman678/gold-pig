@@ -58,7 +58,7 @@ export function setupTrainingExam(app, game) {
   #trainui .bonus{display:flex;justify-content:space-between;font-size:10px;color:#a9977c;margin-top:5px}
   #trainui .bonus b{color:#ffd77a}
   #trainui .msg{font-size:10px;color:#ffd77a;margin-top:8px;min-height:12px}
-  #trainui .bossbar{display:none;margin-top:7px}
+  #trainui .bossbar{display:none!important;margin-top:7px}
   #trainui .bossbar .n{font-size:10px;color:#ffb37a;display:flex;justify-content:space-between;margin-bottom:3px}
   #trainui .bossbar .b{height:8px;background:#1b0705;border:1px solid #6e2a1c;border-radius:4px;overflow:hidden}
   #trainui .bossbar .b i{display:block;height:100%;background:#c74b2f;width:100%}
@@ -105,6 +105,11 @@ export function setupTrainingExam(app, game) {
     padding:14px 26px;box-shadow:0 0 40px #ffb52a99;opacity:0;transition:opacity .18s,transform .18s}
   #oneShotBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #oneShotBanner small{display:block;font-size:12px;color:#ffe9b0;margin-top:5px;font-weight:500}
+  #trainBossHead{position:fixed;left:0;top:0;z-index:9998;transform:translate(-50%,-100%);pointer-events:none;width:170px;display:none;font-family:system-ui,"Noto Serif SC",serif;text-align:center}
+  #trainBossHead .bn{font-size:11px;color:#ffd1a0;text-shadow:0 2px 5px #000;margin-bottom:3px;white-space:nowrap}
+  #trainBossHead .bt{height:9px;background:#160806e8;border:1px solid #8e3a28;border-radius:5px;overflow:hidden;box-shadow:0 2px 8px #000a}
+  #trainBossHead .bf{display:block;height:100%;width:100%;background:linear-gradient(90deg,#9e2f1f,#e0603d,#9e2f1f)}
+  #trainBossHead .bh{font-size:9px;color:#ffd7b0;margin-top:2px;text-shadow:0 1px 3px #000}
   #trainXp{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(54vw,680px);z-index:9999;pointer-events:none;font-family:system-ui,"Noto Serif SC",serif}
   #trainXp .xpTop{display:flex;justify-content:space-between;font-size:11px;color:#f2dfae;text-shadow:0 1px 3px #000;margin-bottom:4px}
   #trainXp .xpTrack{height:16px;background:#19130be8;border:1px solid #8b6a35;border-radius:9px;overflow:hidden;box-shadow:0 2px 10px #0008}
@@ -138,6 +143,11 @@ export function setupTrainingExam(app, game) {
       <div class="msg" id="trainMsg">找 NPC 交互</div>
     </div>`;
   document.body.appendChild(ui);
+
+  const bossHead = document.createElement('div');
+  bossHead.id = 'trainBossHead';
+  bossHead.innerHTML = '<div class="bn" id="bhName">考官</div><div class="bt"><i class="bf" id="bhFill"></i></div><div class="bh" id="bhHp"></div>';
+  document.body.appendChild(bossHead);
 
   const xpBar = document.createElement('div');
   xpBar.id = 'trainXp';
@@ -555,6 +565,7 @@ export function setupTrainingExam(app, game) {
     game.player.invulnerable = false;
     window.__trainingExamBoss = null;
     bossBar.style.display = 'none';
+    bossHead.style.display = 'none';
     giveup.style.display = 'none';
     app.__exam = null;
     syncStats();
@@ -599,6 +610,17 @@ export function setupTrainingExam(app, game) {
           });
         }
       }
+      if (alive && game.app?.camera) {
+        const head = b.pos.clone(); head.y += 2.55; head.project(game.app.camera);
+        if (head.z >= -1 && head.z <= 1) {
+          bossHead.style.display = 'block';
+          bossHead.style.left = `${(head.x * 0.5 + 0.5) * innerWidth}px`;
+          bossHead.style.top = `${(-head.y * 0.5 + 0.5) * innerHeight}px`;
+          bossHead.querySelector('#bhName').textContent = rank.exam;
+          bossHead.querySelector('#bhFill').style.width = `${(Math.max(0, b.hp) / b.maxHp) * 100}%`;
+          bossHead.querySelector('#bhHp').textContent = `${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}`;
+        } else bossHead.style.display = 'none';
+      } else bossHead.style.display = 'none';
       const pct = alive ? Math.max(0, b.hp) / b.maxHp : 0;
       bossFill.style.width = `${(pct * 100).toFixed(1)}%`;
       bossHp.textContent = `${Math.max(0, Math.ceil(alive ? b.hp : 0))} / ${b.maxHp}`;
