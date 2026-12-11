@@ -1,0 +1,1 @@
+﻿单位之间不碰撞（_separate 直接 return）；边界/静态碰撞仍由 collideStatic + arenaR 负责。
