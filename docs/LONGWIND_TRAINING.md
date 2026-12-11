@@ -13,14 +13,14 @@
 - `src/levels/index.js`：注册 `?level=training`
 - `src/game/camera.js`：新增 `?fixed=1` 固定镜头
 - `src/world/training-props.js`：兵器架、木人桩、5 个饷银堆、香炉、沙袋、镇武馆牌匾
-- `src/game/training-mobs.js`：5 只金色饷银怪
-- `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、放弃
+- `src/game/training-mobs.js`：5 只金色人形饷银怪，集中站桩、死亡掉金币、近身有输出
+- `src/game/training-exam.js`：训练场 UI、卡级 Lv.15、挑战百户考官、考官血条、金币显示
 - `src/game/input.js`：固定镜头场景禁用 pointer lock，HUD 鼠标可点
 - `src/game/game.js`：**关闭单位间碰撞，保留边界/静态碰撞**
 - `src/world/town.js`：训练房关闭中央灯笼串
 - 备份：`art/source/longwind/overrides/`
-- Patch：`art/source/longwind/training-room-v6.patch`
-- 截图：`docs/screenshots/longwind-training-v6.png`
+- Patch：`art/source/longwind/training-room-v7.patch`
+- 截图：`docs/screenshots/longwind-training-v7.png`
 
 ## 启动
 
@@ -40,8 +40,14 @@ http://127.0.0.1:4173/?level=training&fixed=1
 
 ## 饷银怪说明
 
-当前用的是 Long Wind 的人形 bandit 模型染金，不是金币模型。  
-已改成经济怪行为：5 只集中站桩、不走位、不追人，只有玩家靠近才挨打。
+保留 Long Wind 人形 bandit 模型染金，不换金币模型。  
+经济怪行为：5 只集中站桩、不走位、不追人；死亡直接加金币；靠近会受到持续伤害。
+
+| 档位 | 血量 | 金币 | 近身伤害 |
+|---|---:|---:|---:|
+| 1 级 | 260 | 20 | 6 |
+| 2 级 | 520 | 45 | 9 |
+| 3 级 | 900 | 90 | 13 |
 
 ## 当前状态
 
@@ -50,7 +56,7 @@ http://127.0.0.1:4173/?level=training&fixed=1
 - 石板校场、青瓦房、灯笼、武馆正堂
 - 正堂牌匾「镇武馆」
 - 兵器架 ×2、木人桩 ×3、饷银堆 ×5、香炉、沙袋架
-- 5 只金色饷银怪集中在场中站桩，不走位
+- 5 只金色人形饷银怪集中在场中站桩，不走位\n- 击杀饷银怪直接加金币：1/2/3 档 = 20/45/90
 - **单位之间可互相穿过；边界和静态碰撞仍然生效**
 - 训练场 UI：1/2/3 级档位、Lv.15 卡级、挑战百户考官、考官血条、放弃挑战
 - 固定镜头关闭 pointer lock，鼠标可以直接点 UI
@@ -63,4 +69,5 @@ http://127.0.0.1:4173/?level=training&fixed=1
 2. 考官数值改由服务端下发
 3. 晋升后真正解锁 30 级上限
 4. 全服播报
+
 

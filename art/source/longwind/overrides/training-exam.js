@@ -40,6 +40,7 @@ export function setupTrainingExam(app, game) {
       <div class="sub">校内演武 · 独立实例</div>
       <div class="rank"><span>等级</span><b>Lv.15 / 15</b></div>
       <div class="rank"><span>官职</span><b>新兵</b></div>
+      <div class="rank"><span>金币</span><b id="trainGold">0</b></div>
       <div class="tiers">
         <button data-tier="1" class="on">1级饷银</button>
         <button data-tier="2">2级饷银</button>
@@ -60,7 +61,15 @@ export function setupTrainingExam(app, game) {
     if (exam?.active) return;
     tier = Number(b.dataset.tier);
     tiers.forEach((x) => x.classList.toggle('on', x === b));
+    dispatchEvent(new CustomEvent('training:tier', { detail: { tier } }));
     ui.querySelector('.msg').textContent = `${tier} 级饷银怪：每只 ${[10, 22, 45][tier - 1]} 经验`;
+  });
+  window.__trainingGold = 0;
+  addEventListener('training:gold', (ev) => {
+    const el = document.getElementById('trainGold');
+    if (el) el.textContent = Number(ev.detail?.total || 0).toLocaleString();
+    const m = document.getElementById('trainMsg');
+    if (m) m.textContent = `获得 ${ev.detail?.amount || 0} 金币`;
   });
 
   const btn = ui.querySelector('#trainExamBtn');
