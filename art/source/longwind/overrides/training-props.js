@@ -73,20 +73,7 @@ export async function createTrainingProps(app) {
   dummy(0, -6.0, 0);
   dummy(6.0, -1.5, -0.3);
 
-  // ---------------- 饷银堆 ×5（五只饷银怪的落点标记）
-  const piles = [[-6.5, 0.5], [-4.8, -1.4], [0, -2.6], [4.8, -1.4], [6.5, 0.5]];
-  piles.forEach(([x, z], idx) => {
-    const y = y0(x, z);
-    for (let i = 0; i < 22; i++) {
-      const c = add(new THREE.CylinderGeometry(0.12, 0.12, 0.045, 12), mGold,
-        x + (Math.random() - 0.5) * 0.75, y + 0.05 + Math.random() * 0.38, z + (Math.random() - 0.5) * 0.55, root);
-      c.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 3, (Math.random() - 0.5) * 0.5);
-    }
-    add(new THREE.CylinderGeometry(0.55, 0.62, 0.12, 14), mLeather, x, y + 0.03, z);
-    const light = new THREE.PointLight(0xffb34a, 0.9, 3.5, 2);
-    light.position.set(x, y + 0.9, z); root.add(light);
-    app.world.colliders?.push({ x, z, r: 0.6 });
-  });
+  // 饷银堆已移除：金币直接由人形饷银怪死亡结算
 
   // ---------------- 香炉
   const bx = 0, bz = -8.2, by = y0(bx, bz);

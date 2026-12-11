@@ -12,7 +12,7 @@ const TIERS = {
 };
 let tier = 1;
 
-export function spawnTrainingMobs(game) {
+export async function spawnTrainingMobs(game) {
   if (!game || game.__trainingMobs) return;
   game.__trainingMobs = true;
   const rewards = new Map();
@@ -23,6 +23,7 @@ export function spawnTrainingMobs(game) {
     e.hp = e.maxHp = cfg.hp;
     e.__gold = cfg.gold;
     e.__dmg = cfg.dmg;
+    e.__anchor = { x: e.pos.x, z: e.pos.z };
     e.holdUntil = 1e9;
   }
 
@@ -47,6 +48,8 @@ export function spawnTrainingMobs(game) {
     });
     rewards.set(e.id, i);
     list.push(e);
+    // 分开一帧刷新，确保每次都占用不同池单位
+    await new Promise((r) => setTimeout(r, 80));
   }
 
   // 死亡结算：直接加金币
@@ -67,19 +70,51 @@ export function spawnTrainingMobs(game) {
 
   // 站桩输出：玩家靠近金币堆时持续掉血
   let tick = 0;
+  let atkTick = 0;
   game.app.add({
     update(dt) {
       tick += dt;
+      atkTick += dt;
+      const P = game.player;
+      if (!P || !P.alive) return;
+
+      // 经济怪站桩：受击/击退后也拉回原位，绝不走位
+      for (const e of list) {
+        if (!e.active || !e.alive || !e.__anchor) continue;
+        e.pos.x = e.__anchor.x; e.pos.z = e.__anchor.z;
+        if (e.vel) { e.vel.x = 0; e.vel.z = 0; }
+      }
+      // 近身自动攻击：不用鼠标点，靠近就自动出刀
+      if (atkTick >= 0.62) {
+        atkTick = 0;
+        let near = null, best = 3.2 * 3.2;
+        for (const e of list) {
+          if (!e.active || !e.alive) continue;
+          const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < best) { best = d2; near = e; }
+        }
+        if (near && !P.invulnerable && !String(P.clip || '').startsWith('attack')) {
+          // 自动面向最近目标，保证自动攻击能打中
+          P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
+          try { P.startAttack('attack1'); } catch { /* ignore transient state */ }
+        }
+      }
+
       if (tick < 1.2) return;
       tick = 0;
-      const P = game.player;
-      if (!P || !P.alive || P.invulnerable) return;
+      if (P.invulnerable) return;
       for (const e of list) {
         if (!e.active || !e.alive) continue;
         const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z;
         if (dx * dx + dz * dz > 2.4 * 2.4) continue;
         const d = Math.hypot(dx, dz) || 1;
-        P.onHurt({ damage: e.__dmg || 6, dirX: dx / d, dirZ: dz / d, heavy: false, knockdown: false });
+        P.onHurt({
+          damage: e.__dmg || 6,
+          dirX: dx / d, dirZ: dz / d,
+          heavy: false, knockdown: false,
+          noStagger: true
+        });
         break;
       }
     }
